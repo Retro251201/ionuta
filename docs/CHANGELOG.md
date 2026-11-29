@@ -6,6 +6,17 @@ Il lavoro in corso tra una versione e l'altra è descritto in `PROJECT_STATUS.md
 ## In sviluppo – verso la 1.0 Premium
 - Prossima milestone: M2 (character engine). Vedi `PROJECT_STATUS.md`.
 
+## App desktop 1.2.0 – 30 nov 2026 (movimento fluido e seduta sulle finestre)
+- **Movimento fluido**: un livello trasparente per schermo; i personaggi si muovono dentro il livello con transform CSS
+  interpolati a ogni fotogramma (prima si spostava una finestra 60 volte al secondo). Trascinamento applicato subito.
+  L'elenco delle finestre di Windows gira in un thread separato.
+- **Si siede davvero sulle finestre**: la grandezza iniziale segue lo schermo (con 100 % la figura era alta più di metà
+  dello schermo e quasi nessun bordo aveva posto sopra); i bordi con spazio solo da seduta ora valgono; lasciata
+  dall'utente si siede sempre dove atterra. Le impostazioni della 1.1.0 passano alla grandezza automatica.
+- **Seduta rifatta**: cosce in orizzontale sul bordo, gambe a penzoloni, mani in grembo; camera del desktop un po'
+  dall'alto; ombra a terra solo quando poggia i piedi. Presa in braccio con braccia più naturali.
+- **Tutte le animazioni restano**: balli e pose VRMA, saluto e gesti; da sola ogni tanto balla; nuovo menu «Balli e pose».
+
 ## App desktop 1.1.0 – 29 nov 2026 (vita sul desktop in stile Desktop Mate)
 - **Si siede sulle finestre di Windows**: cade, atterra sul bordo superiore visibile delle finestre (z-order), salta
   dall'una all'altra, segue la finestra quando la sposti e cade quando la chiudi, la riduci a icona o viene coperta.
