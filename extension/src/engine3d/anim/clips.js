@@ -187,13 +187,14 @@ function walkPose(t) {
 }
 
 const SIT_PERIOD = 6;
-/** Seduta sul bordo: cosce inclinate in avanti, gambe a penzoloni che dondolano, mani giunte in grembo. */
+/** Seduta sul bordo: cosce in orizzontale, gambe a penzoloni che dondolano, mani giunte in grembo. */
 function sitPose(t) {
   const w = TAU / SIT_PERIOD;
   const p = copyPose(STAND);
-  // ginocchia unite e più basse del bacino, mani giunte in grembo sopra la gonna (posa composta: la gonna resta giù)
+  // cosce in orizzontale sul bordo, ginocchia unite, tibie a penzoloni, mani giunte in grembo sopra la gonna
+  // (nell'app desktop la camera guarda un po' dall'alto: si vede il grembo, come in Desktop Mate)
   Object.assign(p, sym({
-    UpperLeg: [-45, -4, -3], LowerLeg: [55, 0, 0], Foot: [12, 0, 0],
+    UpperLeg: [-86, -3, -2], LowerLeg: [86, 0, 0], Foot: [10, 0, 0],
     Shoulder: [0, 0, -2], UpperArm: [40, -25, -80], LowerArm: [0, -45, 0], Hand: [0, -4, 10], ...fingers(14, 1)
   }));
   // le gambe dondolano alternate (4 oscillazioni per ciclo)
@@ -222,11 +223,11 @@ function fallPose(t) {
 }
 
 const HELD_PERIOD = 2;
-/** Presa in braccio dal cursore: gambe a penzoloni che oscillano, braccia aperte. */
+/** Presa dal cursore: spalle su, braccia un po' aperte, gambe a penzoloni che oscillano. */
 function heldPose(t) {
   const ph = (TAU * t) / HELD_PERIOD, s = Math.sin(ph);
   const p = copyPose(STAND);
-  Object.assign(p, sym({ Shoulder: [0, 0, 4], UpperArm: [0, -10, -38], LowerArm: [0, -30, 0], Hand: [0, 0, 6], ...fingers(10, 6) }));
+  Object.assign(p, sym({ Shoulder: [0, 0, 7], UpperArm: [0, -14, -56], LowerArm: [0, -34, 0], Hand: [0, 0, 6], ...fingers(12, 6) }));
   add(p, 'leftUpperArm', 0, 0, 6 * s); add(p, 'rightUpperArm', 0, 0, 6 * s);
   p.leftUpperLeg = [-10 + 7 * s, 3, 3]; p.rightUpperLeg = [-4 - 7 * s, -3, -3];
   p.leftLowerLeg = [18 + 6 * s, 0, 0]; p.rightLowerLeg = [12 - 6 * s, 0, 0];
