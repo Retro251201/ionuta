@@ -10,11 +10,12 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const WIN = process.platform === 'win32';
 const packaged = process.env.DC_APP ? path.resolve(process.env.DC_APP) : null;
-const exe = packaged || path.join(root, WIN ? 'node_modules/electron/dist/electron.exe' : 'node_modules/electron/dist/electron');
+const exe = packaged || createRequire(import.meta.url)('electron'); // in node il pacchetto electron esporta il percorso dell'eseguibile
 const user = fs.mkdtempSync(path.join(os.tmpdir(), 'dc-desk-'));
 const checks = [];
 const check = (name, ok, detail = '') => { checks.push(!!ok); console.log((ok ? '  ✓ ' : '  ✗ ') + name + (detail ? ' — ' + detail : '')); };

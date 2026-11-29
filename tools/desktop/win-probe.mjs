@@ -19,7 +19,7 @@ if (process.platform === 'win32') {
 } else console.log('non Windows: elenco finestre disattivato (atteso)', lister === null);
 
 if (process.argv.includes('--launch')) {
-  const exe = path.join(root, process.platform === 'win32' ? 'node_modules/electron/dist/electron.exe' : 'node_modules/electron/dist/electron');
+  const exe = require('electron');
   const p = spawn(exe, [path.join(root, 'desktop/main.js'), '--enable-logging', '--v=0'], { env: { ...process.env, DC_NO_TRAY: '1', ELECTRON_ENABLE_LOGGING: '1', ELECTRON_ENABLE_STACK_DUMPING: '1' } });
   p.stdout.on('data', (d) => process.stdout.write('[out] ' + d));
   p.stderr.on('data', (d) => process.stdout.write('[err] ' + d));

@@ -24,7 +24,9 @@ jobs:
           cache: npm
 
       - name: Dipendenze
-        run: npm ci
+        run: |
+          npm ci
+          node node_modules/electron/install.js
 
       - name: Test
         run: npm test
