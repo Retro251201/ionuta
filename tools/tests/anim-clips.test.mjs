@@ -66,7 +66,7 @@ for (const clip of CLIPS) {
       if (range > 0.3) moving++;
     }
     assert.ok(moving >= 8, `solo ${moving} ossa si muovono: la clip non è un'animazione`);
-    for (const v of b.hips) assert.ok(Number.isFinite(v) && Math.abs(v) < 0.05, 'spostamento del bacino fuori scala');
+    for (const v of b.hips) assert.ok(Number.isFinite(v) && Math.abs(v) < (clip.maxHips || 0.05), 'spostamento del bacino fuori scala');
     // le tracce sono Float32: il confronto di chiusura è per componenti (a meno del segno)
     if (clip.loop) for (const [bone, arr] of Object.entries(b.rotations)) {
       const a = quatAt(arr, 0), z = quatAt(arr, n - 1), s = a[0] * z[0] + a[1] * z[1] + a[2] * z[2] + a[3] * z[3] < 0 ? -1 : 1;

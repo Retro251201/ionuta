@@ -141,7 +141,9 @@ export class AnimationController extends Emitter {
     const em = this.avatar.vrm.expressionManager;
     if (!em) return;
     // espressioni guidate dal gesto in corso (es. sorriso durante il saluto) sopra quella scelta dall'esterno
-    const g = this._gesture, fromClip = g && g.def.expressions ? g.def.expressions(g.time) : null;
+    // (in mancanza di un gesto vale l'espressione dello stato di fondo: sorpresa in caduta, serena da seduta…)
+    const g = this._gesture, b = this._base;
+    const fromClip = g && g.def.expressions ? g.def.expressions(g.time) : !g && b && b.def.expressions ? b.def.expressions(b.time) : null;
     for (const e of this._expr.values()) e.clip = 0;
     if (fromClip) for (const [name, v] of Object.entries(fromClip)) this._slot(name).clip = v;
     for (const [name, e] of this._expr) { e.value = damp(e.value, Math.max(e.user, e.clip), 14, dt); em.setValue(name, e.value < 0.002 ? 0 : e.value); }

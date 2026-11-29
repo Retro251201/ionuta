@@ -135,12 +135,226 @@ function wavePose(t) {
   return p;
 }
 
+// ---------- clip della vita sul desktop (camminata, seduta sul bordo delle finestre, salti, cadute, reazioni) ----------
+
+const copyPose = (src) => { const p = {}; for (const [k, v] of Object.entries(src)) p[k] = Array.isArray(v) ? v.slice() : v; return p; };
+
+/** Respiro leggero su una posa statica: torace, collo, spalle e braccia (frequenza multipla di 1/periodo). */
+function breathe(p, t, period, amp = 1) {
+  const b = Math.sin((TAU * 2 * t) / period - 0.4) * amp;
+  add(p, 'spine', 0.4 * b, 0, 0); add(p, 'chest', -1.0 * b, 0, 0); add(p, 'upperChest', -0.8 * b, 0, 0);
+  add(p, 'neck', 0.6 * b, 0, 0); add(p, 'head', 0.8 * b, 0, 0);
+  add(p, 'leftShoulder', 0, 0, 1.1 * b); add(p, 'rightShoulder', 0, 0, -1.1 * b);
+  add(p, 'leftUpperArm', 0, 0, -0.8 * b); add(p, 'rightUpperArm', 0, 0, 0.8 * b);
+  return p;
+}
+
+/** Specchia una posa (sinistra ↔ destra): ossa laterali scambiate, y e z negati, bacino specchiato in x. */
+export function mirrorPose(src) {
+  const p = {};
+  for (const [k, v] of Object.entries(src)) {
+    if (k === '_blend' || k === 'hipsOffset') continue;
+    const m = k.startsWith('left') ? 'right' + k.slice(4) : k.startsWith('right') ? 'left' + k.slice(5) : k;
+    p[m] = [v[0], -v[1], -v[2]];
+  }
+  if (src.hipsOffset) p.hipsOffset = [-src.hipsOffset[0], src.hipsOffset[1], src.hipsOffset[2]];
+  if (src._blend) p._blend = { weight: src._blend.weight, pose: mirrorPose(src._blend.pose) };
+  return p;
+}
+
+const WALK_PERIOD = 1.0;
+/** Camminata sul posto (la finestra si sposta): gambe e braccia in controfase, ginocchio piegato in fase di volo. */
+function walkPose(t) {
+  const ph = (TAU * t) / WALK_PERIOD, s = Math.sin(ph), c = Math.cos(ph);
+  const p = copyPose(STAND);
+  const legs = [['left', s, c], ['right', -s, -c]];
+  for (const [side, ls, lc] of legs) {
+    const thigh = -18 * ls;                                 // avanti con ls > 0
+    const knee = 7 + 34 * Math.pow(Math.max(0, lc), 1.5);   // si piega mentre la gamba viene avanti
+    add(p, side + 'UpperLeg', thigh, 0, 0);
+    add(p, side + 'LowerLeg', knee, 0, 0);
+    add(p, side + 'Foot', -0.45 * (thigh + knee) + 4, 0, 0); // pianta quasi parallela al suolo
+  }
+  // le braccia oscillano al contrario delle gambe (y negativo = avanti per il braccio sinistro)
+  add(p, 'leftUpperArm', 0, 17 * s, 3); add(p, 'rightUpperArm', 0, 17 * s, -3);
+  add(p, 'leftLowerArm', 0, -8 - 6 * Math.max(0, -s), 0); add(p, 'rightLowerArm', 0, 8 + 6 * Math.max(0, s), 0);
+  add(p, 'hips', 0, 5 * s, 2 * Math.cos(2 * ph));
+  add(p, 'spine', 3, -3 * s, -1.2 * Math.cos(2 * ph)); add(p, 'chest', 1, -2.5 * s, 0);
+  add(p, 'neck', -1, 2 * s, 0); add(p, 'head', -2, 2.5 * s, 0.8 * Math.cos(2 * ph));
+  // il bacino scende quando le gambe sono divaricate e risale a metà passo
+  p.hipsOffset = [0.006 * Math.cos(ph), -0.012 * (1 - Math.cos(2 * ph)), 0];
+  return p;
+}
+
+const SIT_PERIOD = 6;
+/** Seduta sul bordo: cosce inclinate in avanti, gambe a penzoloni che dondolano, mani giunte in grembo. */
+function sitPose(t) {
+  const w = TAU / SIT_PERIOD;
+  const p = copyPose(STAND);
+  // ginocchia unite e più basse del bacino, mani giunte in grembo sopra la gonna (posa composta: la gonna resta giù)
+  Object.assign(p, sym({
+    UpperLeg: [-45, -4, -3], LowerLeg: [55, 0, 0], Foot: [12, 0, 0],
+    Shoulder: [0, 0, -2], UpperArm: [40, -25, -80], LowerArm: [0, -45, 0], Hand: [0, -4, 10], ...fingers(14, 1)
+  }));
+  // le gambe dondolano alternate (4 oscillazioni per ciclo)
+  add(p, 'leftLowerLeg', 13 * Math.sin(4 * w * t), 0, 0); add(p, 'rightLowerLeg', 13 * Math.sin(4 * w * t + Math.PI), 0, 0);
+  add(p, 'leftFoot', 5 * Math.sin(4 * w * t + 0.6), 0, 0); add(p, 'rightFoot', 5 * Math.sin(4 * w * t + Math.PI + 0.6), 0, 0);
+  add(p, 'spine', -3, 0, 0); add(p, 'chest', 2, 0, 0); add(p, 'neck', 2, 0, 0);
+  // testa che si guarda intorno, lentamente
+  add(p, 'head', 3 + 1.5 * Math.sin(w * t + 1), 7 * Math.sin(w * t), 4 * Math.sin(w * t + 2.2));
+  breathe(p, t, SIT_PERIOD);
+  return p;
+}
+
+const FALL_PERIOD = 1.2;
+/** Caduta: braccia in alto che si agitano, gambe che scalciano. */
+function fallPose(t) {
+  const ph = (TAU * t) / (FALL_PERIOD / 2), s = Math.sin(ph);
+  const p = copyPose(STAND);
+  Object.assign(p, sym({ Shoulder: [0, 0, 6], UpperArm: [0, -8, 28], LowerArm: [0, -32, 0], Hand: [0, 0, 10], ...fingers(5, 8) }));
+  add(p, 'leftUpperArm', 0, 0, 14 * s); add(p, 'rightUpperArm', 0, 0, 14 * s);
+  add(p, 'leftLowerArm', 0, -10 * s, 0); add(p, 'rightLowerArm', 0, -10 * s, 0);
+  p.leftUpperLeg = [-28 - 10 * s, 4, 6]; p.rightUpperLeg = [-8 + 10 * s, -4, -6];
+  p.leftLowerLeg = [40 + 8 * s, 0, 0]; p.rightLowerLeg = [30 - 8 * s, 0, 0];
+  p.leftFoot = [15, 0, 0]; p.rightFoot = [15, 0, 0];
+  add(p, 'spine', -6, 0, 0); add(p, 'chest', -3, 0, 0); add(p, 'neck', -3, 0, 0); add(p, 'head', -6, 0, 2 * s);
+  return p;
+}
+
+const HELD_PERIOD = 2;
+/** Presa in braccio dal cursore: gambe a penzoloni che oscillano, braccia aperte. */
+function heldPose(t) {
+  const ph = (TAU * t) / HELD_PERIOD, s = Math.sin(ph);
+  const p = copyPose(STAND);
+  Object.assign(p, sym({ Shoulder: [0, 0, 4], UpperArm: [0, -10, -38], LowerArm: [0, -30, 0], Hand: [0, 0, 6], ...fingers(10, 6) }));
+  add(p, 'leftUpperArm', 0, 0, 6 * s); add(p, 'rightUpperArm', 0, 0, 6 * s);
+  p.leftUpperLeg = [-10 + 7 * s, 3, 3]; p.rightUpperLeg = [-4 - 7 * s, -3, -3];
+  p.leftLowerLeg = [18 + 6 * s, 0, 0]; p.rightLowerLeg = [12 - 6 * s, 0, 0];
+  p.leftFoot = [22, 0, 0]; p.rightFoot = [22, 0, 0];
+  add(p, 'spine', 4, 0, 1.5 * s); add(p, 'head', 6, 5 * Math.sin(ph + 1), 3 * s);
+  breathe(p, t, HELD_PERIOD, 0.6);
+  return p;
+}
+
+const AIR_PERIOD = 0.8;
+/** In volo durante un salto: ginocchia raccolte, braccia in alto. */
+function airPose(t) {
+  const s = Math.sin((TAU * t) / AIR_PERIOD);
+  const p = copyPose(STAND);
+  Object.assign(p, sym({ UpperLeg: [-30, 3, 3], LowerLeg: [55, 0, 0], Foot: [18, 0, 0], Shoulder: [0, 0, 5], UpperArm: [0, -22, 18], LowerArm: [0, -30, 0], ...fingers(8, 6) }));
+  add(p, 'leftUpperArm', 0, 0, 5 * s); add(p, 'rightUpperArm', 0, 0, 5 * s);
+  add(p, 'leftLowerLeg', 4 * s, 0, 0); add(p, 'rightLowerLeg', -4 * s, 0, 0);
+  add(p, 'spine', 6, 0, 0); add(p, 'neck', -2, 0, 0); add(p, 'head', -4, 0, 0);
+  breathe(p, t, AIR_PERIOD, 0.5);
+  return p;
+}
+
+const CROUCH = { thigh: -40, knee: 75, shin: 0.36, thighLen: 0.36 };
+/** Accovacciata (preparazione del salto e atterraggio): il bacino scende e i piedi restano piatti a terra. */
+function crouchPose(t, period = 2) {
+  const p = copyPose(STAND);
+  const { thigh, knee } = CROUCH;
+  Object.assign(p, sym({ UpperLeg: [thigh, 4, 5], LowerLeg: [knee, 0, 0], Foot: [-(thigh + knee), 0, -2], UpperArm: [4, -32, -62], LowerArm: [0, -28, 0] }));
+  const a = -thigh * RAD, b = (knee + thigh) * RAD; // angolo della coscia (avanti) e della tibia (indietro) rispetto alla verticale
+  const drop = CROUCH.thighLen * (1 - Math.cos(a)) + CROUCH.shin * (1 - Math.cos(b));
+  const fwd = CROUCH.thighLen * Math.sin(a) - CROUCH.shin * Math.sin(b);
+  p.hipsOffset = [0, -drop, -fwd];
+  add(p, 'spine', 16, 0, 0); add(p, 'chest', 6, 0, 0); add(p, 'neck', -8, 0, 0); add(p, 'head', -10, 0, 0);
+  breathe(p, t, period, 0.7);
+  return p;
+}
+
+const PEEK_PERIOD = 4;
+/** Ritirata al bordo dello schermo: si sporge con il busto e saluta piano con la mano (versione dal bordo sinistro). */
+function peekPose(t) {
+  const w = TAU / PEEK_PERIOD;
+  const p = idlePose(t, PEEK_PERIOD);
+  // si piega verso la sua sinistra (a destra sullo schermo, cioè verso l'interno quando sta al bordo sinistro)
+  add(p, 'spine', 0, 0, -9); add(p, 'chest', 0, 0, -7); add(p, 'neck', 0, 0, -4); add(p, 'head', 2, 6, -10 + 2 * Math.sin(w * t));
+  p.leftUpperArm = [-80, -14, -10]; p.leftLowerArm = [0, -105 - 10 * Math.sin(2 * w * t), 0]; p.leftHand = [0, 0, 8 * Math.sin(2 * w * t)];
+  Object.assign(p, Object.fromEntries(Object.entries(fingers(4, 6)).map(([k, v]) => ['left' + k, v])));
+  return p;
+}
+
+const REACH_LENGTH = 2.2;
+/** Gioca con il cursore: sulle punte, braccio destro teso verso l'alto che prova ad afferrarlo. */
+function reachPose(t) {
+  const p = idlePose(t);
+  const e = smooth(0, 0.6, t) * (1 - smooth(REACH_LENGTH - 0.65, REACH_LENGTH, t));
+  const grab = 0.5 + 0.5 * Math.sin(TAU * 1.3 * t);
+  const target = {
+    rightShoulder: [0, 0, -12], rightUpperArm: [-10, 22, -55], rightLowerArm: [0, 12, 0], rightHand: [0, 0, -10],
+    ...Object.fromEntries(Object.entries(fingers(8 + 45 * grab, 4)).map(([k, v]) => ['right' + k, [v[0], -v[1], -v[2]]])),
+    leftUpperArm: [4, -18, -58], leftLowerArm: [0, -40, 0],
+    leftFoot: [26, 0, -2], rightFoot: [26, 0, 2]
+  };
+  p._blend = { weight: e, pose: target };
+  p.hipsOffset = [p.hipsOffset[0], p.hipsOffset[1] + 0.035 * e, p.hipsOffset[2]];
+  add(p, 'spine', -4 * e, -4 * e, 3 * e); add(p, 'neck', -6 * e, -3 * e, 0); add(p, 'head', -12 * e, -6 * e, 3 * e);
+  return p;
+}
+
+const PAT_LENGTH = 2.6;
+/** Carezza sulla testa: occhi chiusi felici, spalle che si stringono, mani giunte, testa inclinata. */
+function patPose(t) {
+  const p = idlePose(t);
+  const e = smooth(0, 0.4, t) * (1 - smooth(PAT_LENGTH - 0.55, PAT_LENGTH, t));
+  const wob = Math.sin(TAU * 1.4 * t);
+  const target = {
+    ...sym({ Shoulder: [0, 0, 6], UpperArm: [10, -38, -66], LowerArm: [-20, -78, 0], Hand: [0, -10, 0], ...fingers(30, 2) })
+  };
+  p._blend = { weight: e, pose: target };
+  add(p, 'head', 6 * e, 0, (8 + 3 * wob) * e); add(p, 'neck', 3 * e, 0, 3 * e); add(p, 'spine', 2 * e, 0, -1.5 * wob * e);
+  return p;
+}
+
+const ALARM_LENGTH = 3.2;
+/** Sveglia: braccia alzate che salutano sopra la testa, saltelli leggeri. */
+function alarmPose(t) {
+  const p = idlePose(t);
+  const e = smooth(0, 0.65, t) * (1 - smooth(ALARM_LENGTH - 0.7, ALARM_LENGTH, t));
+  const sw = Math.sin(TAU * 1.8 * t);
+  const target = sym({ Shoulder: [0, 0, 10], UpperArm: [-30, -6, 62], LowerArm: [0, -22, 0], Hand: [0, 0, 0], ...fingers(3, 8) });
+  target.leftUpperArm[2] += 14 * sw; target.rightUpperArm[2] += 14 * sw;
+  target.leftLowerArm[1] -= 14 * sw; target.rightLowerArm[1] -= 14 * sw;
+  p._blend = { weight: e, pose: target };
+  p.hipsOffset = [p.hipsOffset[0], p.hipsOffset[1] + 0.02 * e * Math.abs(Math.sin(TAU * 1.8 * t)), p.hipsOffset[2]];
+  add(p, 'head', -6 * e, 0, 4 * sw * e);
+  return p;
+}
+
+const env = (t, len, a = 0.35, b = 0.5) => smooth(0, a, t) * (1 - smooth(len - b, len, t));
+
 export const CLIPS = [
   { id: 'idle', name: 'In attesa', category: 'base', loop: true, duration: 8, fps: 15, pose: (t) => idlePose(t) },
   { id: 'wave', name: 'Saluto', category: 'gesto', loop: false, duration: WAVE_LENGTH, fps: 30, pose: wavePose,
     // sorriso morbido per tutta la durata del gesto
-    expressions: (t) => { const e = smooth(0.1, 0.5, t) * (1 - smooth(WAVE_LENGTH - 0.6, WAVE_LENGTH - 0.1, t)); return { relaxed: 0.85 * e, aa: 0.18 * e }; } }
+    expressions: (t) => { const e = smooth(0.1, 0.5, t) * (1 - smooth(WAVE_LENGTH - 0.6, WAVE_LENGTH - 0.1, t)); return { relaxed: 0.85 * e, aa: 0.18 * e }; } },
+  // vita sul desktop: le clip «movimento» si vedono anche nello Studio, quelle «sistema» le usa solo il comportamento
+  { id: 'walk', name: 'Camminata', category: 'movimento', loop: true, duration: WALK_PERIOD, fps: 30, pose: walkPose },
+  { id: 'sit', name: 'Seduta sul bordo', category: 'movimento', loop: true, duration: SIT_PERIOD, fps: 15, pose: sitPose,
+    expressions: () => ({ relaxed: 0.35 }) },
+  { id: 'fall', name: 'Caduta', category: 'sistema', loop: true, duration: FALL_PERIOD, fps: 30, pose: fallPose,
+    expressions: () => ({ surprised: 0.7, aa: 0.45 }) },
+  { id: 'held', name: 'Presa in braccio', category: 'sistema', loop: true, duration: HELD_PERIOD, fps: 20, pose: heldPose,
+    expressions: () => ({ surprised: 0.35, aa: 0.15 }) },
+  { id: 'air', name: 'In volo', category: 'sistema', loop: true, duration: AIR_PERIOD, fps: 30, pose: airPose,
+    expressions: () => ({ happy: 0.45 }) },
+  { id: 'crouch', name: 'Accovacciata', category: 'sistema', loop: true, duration: 2, fps: 15, pose: (t) => crouchPose(t, 2), maxHips: 0.2 },
+  { id: 'peek_l', name: 'Sbircia (bordo sinistro)', category: 'sistema', loop: true, duration: PEEK_PERIOD, fps: 15, pose: peekPose,
+    expressions: () => ({ relaxed: 0.5 }) },
+  { id: 'peek_r', name: 'Sbircia (bordo destro)', category: 'sistema', loop: true, duration: PEEK_PERIOD, fps: 15, pose: (t) => mirrorPose(peekPose(t)),
+    expressions: () => ({ relaxed: 0.5 }) },
+  { id: 'reach', name: 'Gioca con il cursore', category: 'reazione', loop: false, duration: REACH_LENGTH, fps: 30, pose: reachPose,
+    expressions: (t) => ({ happy: 0.7 * env(t, REACH_LENGTH), aa: 0.25 * env(t, REACH_LENGTH) }) },
+  { id: 'pat', name: 'Carezza', category: 'reazione', loop: false, duration: PAT_LENGTH, fps: 30, pose: patPose,
+    expressions: (t) => ({ happy: env(t, PAT_LENGTH, 0.3, 0.5) }) },
+  { id: 'alarm', name: 'Sveglia!', category: 'reazione', loop: false, duration: ALARM_LENGTH, fps: 30, pose: alarmPose,
+    expressions: (t) => ({ surprised: 0.5 * env(t, ALARM_LENGTH), aa: 0.6 * env(t, ALARM_LENGTH) }) }
 ];
+
+/** Categorie che non vanno nelle pose casuali (comportamento e reazioni hanno un momento preciso). */
+export const NOT_RANDOM = new Set(['base', 'movimento', 'sistema', 'reazione']);
 export const CLIP_BY_ID = Object.fromEntries(CLIPS.map((c) => [c.id, c]));
 
 /** Posa (gradi) → quaternioni per osso, applicando l'eventuale miscela verso una posa bersaglio. */

@@ -1,5 +1,7 @@
-# Costruisce l'installer Windows dell'app desktop su un server Windows di GitHub e lo pubblica nelle Releases.
-# Parte da solo a ogni tag v* (es. v1.0.0) oppure a mano: Actions → "Installer Windows" → Run workflow.
+# Costruisce l'installer Windows dell'app desktop su un server Windows di GitHub, lo prova davvero (app di sviluppo e
+# app pacchettizzata, con il desktop e le finestre del server) e lo pubblica nelle Releases.
+# Parte da solo a ogni tag v* (es. v1.1.0) oppure a mano: Actions → "Installer Windows" → Run workflow
+# (a mano l'installer resta come artefatto dell'esecuzione: si pubblica una release solo dai tag).
 name: Installer Windows
 
 on:
@@ -22,13 +24,25 @@ jobs:
           cache: npm
 
       - name: Dipendenze
-        run: npm ci
+        run: |
+          npm ci
+          node node_modules/electron/install.js
 
       - name: Test
         run: npm test
 
+      - name: Elenco delle finestre di Windows e avvio di Electron
+        run: node tools/desktop/win-probe.mjs --launch
+
+      - name: Prova dell'app (sviluppo, Windows reale)
+        run: node tools/desktop/smoke.mjs
+
       - name: Installer (NSIS)
         run: node tools/desktop/installer.mjs win
+
+      - name: Prova dell'app pacchettizzata
+        shell: bash
+        run: DC_APP="dist/installer/win-unpacked/Desktop Companion.exe" node tools/desktop/smoke.mjs
 
       - name: Salva l'installer come artefatto
         uses: actions/upload-artifact@v4
@@ -38,13 +52,15 @@ jobs:
           if-no-files-found: error
 
       - name: Pubblica nella release
+        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}
-          name: Desktop Companion ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}
+          tag_name: ${{ github.ref_name }}
+          name: Desktop Companion ${{ github.ref_name }}
           files: dist/installer/*.exe
           body: |
             Installer Windows (x64) di Desktop Companion.
             Scarica **Desktop-Companion-Setup-*.exe**, aprilo e segui l'installazione.
-            Alla fine la ragazza compare in basso a destra sul desktop; doppio clic o tasto destro su di lei apre lo Studio.
+            Alla fine la ragazza compare in basso a destra sul desktop. Trascinala sopra una finestra e si siederà sul bordo;
+            tasto destro su di lei per il suo menu (Studio, impostazioni e sveglie, grandezza, altri personaggi); doppio clic per lo Studio.
             Windows potrebbe mostrare "PC protetto da Windows" perché l'installer non è firmato: Ulteriori informazioni → Esegui comunque.

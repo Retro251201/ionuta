@@ -1,9 +1,12 @@
 {
   "name": "desktop-companion",
   "productName": "Desktop Companion",
-  "version": "1.0.4",
-  "description": "Desktop mate 3D: personaggio anime trasparente sul desktop",
+  "version": "1.1.0",
+  "description": "Desktop mate 3D: personaggi anime trasparenti sul desktop che si siedono sulle finestre, inseguono il cursore e ti svegliano",
   "main": "main.js",
   "type": "commonjs",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "koffi": "3.3.8"
+  }
 }

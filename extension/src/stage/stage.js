@@ -149,7 +149,8 @@ function build3dUi(engine, settings) {
   if (engine.modelKind === 'base') buildWardrobeUi(engine);
 
   const clips = $('#clips');
-  for (const c of anim.list()) clips.appendChild(button(c.name, { 'data-clip': c.id, title: c.loop ? 'Stato di fondo' : 'Gesto' }));
+  // le clip «sistema» (caduta, volo, presa in braccio…) servono solo al comportamento sul desktop
+  for (const c of anim.list().filter((c) => c.category !== 'sistema')) clips.appendChild(button(c.name, { 'data-clip': c.id, title: c.loop ? 'Stato di fondo' : 'Gesto' }));
   clips.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) anim.play(b.dataset.clip); });
   anim.on('state', ({ id }) => mark(clips, id, 'data-clip'));
   mark(clips, anim.current, 'data-clip');

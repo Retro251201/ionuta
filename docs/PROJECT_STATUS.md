@@ -7,6 +7,16 @@ Stato **reale e verificato** (se questo file e il codice non coincidono, vale il
 - **Milestone corrente**: **M2 — Character engine** (da iniziare). M0 e M1 completate in questa sessione.
 - **Ramo predefinito del repository**: `hoplite/kalymna-e1397fc3` (linea di integrazione, aggiornata tramite Pull Request)
 
+## 0. App desktop (Electron) — stato al 2026-11-29
+
+Dopo la sessione 2 il lavoro è proseguito sull'**app desktop** (`desktop/`, PR #8–#14, versioni 1.0.0–1.0.4: personaggio
+3D trasparente sul desktop, 8 personaggi CC0, Studio, balli VRMA, installer Windows). La **1.1.0** aggiunge la vita
+sul desktop in stile Desktop Mate: vedi [`DESKTOP_APP.md`](DESKTOP_APP.md). Verificata il 2026-11-29 con `npm test`
+(82/82), `npm run qa` (78/78), `npm run qa:desktop` (20/20) e `tools/desktop/smoke.mjs` su Windows in GitHub Actions
+(21/21, app di sviluppo e app pacchettizzata, comprese la seduta su una finestra vera, l'inseguimento della finestra
+spostata e la caduta quando viene ridotta a icona). Le sezioni seguenti descrivono l'estensione e il motore 3D e in
+parte risalgono alla sessione 2.
+
 ## 1. Milestone
 
 | # | Milestone | Stato | Nota |

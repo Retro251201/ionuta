@@ -3,6 +3,18 @@
 Cronologia sintetica, una voce per sessione (la più recente in alto). I dettagli tecnici stanno nei commit; lo stato
 corrente in `PROJECT_STATUS.md`; la prossima azione in `NEXT_SESSION_HANDOFF.md`.
 
+## Sessione — 2026-11-29 · ramo `feat/desktop-mate-parity` (app desktop 1.1.0)
+
+Richiesta: portare nell'app desktop le funzioni di *Desktop Mate* (Steam), senza voce e senza Mahjong Soul.
+- Comportamento nel processo principale (`desktop/lib/brain.js`), superfici dalle finestre di Windows
+  (`geometry.js`, `winenum.js` con koffi), sveglie, impostazioni, coppie, frasi; pagina `desktop/ui/settings.html`.
+- Renderer del personaggio in modalità desktop (`src/companion/companion.js`): posture, direzione, ancoraggi, carezza.
+- 10 nuove clip native in `anim/clips.js`; la seduta è stata corretta dopo la verifica visiva (gonna sollevata con le
+  cosce in orizzontale → cosce inclinate, mani in grembo, busto di tre quarti).
+- CI Windows: il binario di Electron non veniva scaricato da `npm ci` (ora `node node_modules/electron/install.js`);
+  prova Electron reale prima e dopo il pacchetto. Nel sandbox Linux Electron non parte (manca GTK): l'app è stata
+  provata solo in CI.
+
 ## Sessione 2 — 2026-11-10 (20:52–22:00 UTC) · rami `hoplite/kroton-65abd2ec` e `hoplite/kroton-65abd2ec--m1-vertical-slice`
 
 Nuovo account dopo l'esaurimento dei crediti del precedente. Nessuna memoria della chat precedente.

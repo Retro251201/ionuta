@@ -3,7 +3,17 @@
 Una companion in stile *desktop mate* (tipo quelle di Steam) che vive sopra ogni pagina web e in una finestra "desktop".
 Il **corpo** è un'anime girl vettoriale animata (SVG procedurale con sfumature morbide, **17 outfit**, capelli e accessori); la **testa** è la **tua foto reale ritagliata, non modificata e non cartoon** (5 varianti dalle foto fornite + **le tue foto caricate dalle opzioni**).
 
-## Installazione (2 minuti)
+## 🖥️ App desktop per Windows · v1.1.0
+I personaggi 3D vivono **direttamente sul desktop**, sopra tutte le finestre, come in *Desktop Mate*:
+si **siedono sui bordi delle finestre** e saltano dall'una all'altra (se sposti la finestra la seguono, se la chiudi
+cadono), **inseguono e provano ad afferrare il cursore**, si lasciano **accarezzare la testa**, si **trascinano e si
+lanciano**, ti dicono l'ora, ti svegliano con le **sveglie**, stanno **in compagnia** (fino a 4, con azioni di coppia
+in sincrono), cambiano **grandezza** (50–200 %) e quando non li usi **si ritirano al bordo dello schermo**.
+Scarica l'installer **Desktop-Companion-Setup-*.exe** dalle [Releases](https://github.com/Retro251201/ionuta/releases).
+Tasto destro su di lei: menu (Studio, Impostazioni e sveglie, grandezza, altri personaggi) · doppio clic: Studio ·
+Ctrl + rotellina: grandezza. Dettagli e architettura in [`docs/DESKTOP_APP.md`](docs/DESKTOP_APP.md).
+
+## Installazione dell'estensione Chrome (2 minuti)
 1. Scarica o clona il repository.
 2. Apri `chrome://extensions` → attiva **Modalità sviluppatore** (in alto a destra).
 3. **Carica estensione non pacchettizzata** → seleziona la cartella **`extension/`** (quella che contiene `manifest.json`).
@@ -60,6 +70,8 @@ Tutto resta in `chrome.storage.local` del browser. Nessun server. L'unica rete u
 npm install      # solo toolchain di sviluppo
 npm test         # test unitari
 npm run qa       # QA end-to-end sull'estensione reale (Chrome headless)
+npm run qa:desktop   # QA del personaggio dell'app desktop (Chrome headless, foglio delle posture)
+npm run desktop      # avvia l'app desktop in sviluppo · node tools/desktop/smoke.mjs = prova automatica
 ```
 Per continuare lo sviluppo (umani o IA): leggi **[`CLAUDE.md`](CLAUDE.md)**, poi `docs/PROJECT_STATUS.md` e
 `docs/NEXT_SESSION_HANDOFF.md`. I contratti di storage e messaggi della v0.2 sono in `docs/HANDOFF.md`.

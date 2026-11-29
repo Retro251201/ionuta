@@ -1,4 +1,4 @@
-// Pacchetto dell'app desktop: copia desktop/ + extension/ in una cartella di staging e crea l'app con
+// Pacchetto dell'app desktop: prepara desktop/ + extension/ + koffi in una cartella di staging (stage.mjs) e crea l'app con
 // @electron/packager. Uso: node tools/desktop/build.mjs [win32|linux|darwin] (default: win32)
 // Uscita: dist/Desktop Companion-<piattaforma>-x64/ e lo ZIP corrispondente.
 import fs from 'fs';
@@ -6,14 +6,11 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
 import { packager } from '@electron/packager';
+import { stageApp } from './stage.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const platform = process.argv[2] || 'win32';
-const stage = path.join(root, 'dist/.stage');
-fs.rmSync(stage, { recursive: true, force: true });
-fs.mkdirSync(stage, { recursive: true });
-for (const f of ['main.js', 'preload.js', 'package.json']) fs.copyFileSync(path.join(root, 'desktop', f), path.join(stage, f));
-fs.cpSync(path.join(root, 'extension'), path.join(stage, 'extension'), { recursive: true });
+const stage = stageApp();
 
 const out = await packager({
   dir: stage, out: path.join(root, 'dist'), platform, arch: 'x64', overwrite: true, asar: false, prune: false,
