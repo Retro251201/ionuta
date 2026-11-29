@@ -29,6 +29,9 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Elenco delle finestre di Windows e avvio di Electron
+        run: node tools/desktop/win-probe.mjs --launch
+
       - name: Prova dell'app (sviluppo, Windows reale)
         run: node tools/desktop/smoke.mjs
 
