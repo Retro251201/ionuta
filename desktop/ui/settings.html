@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title>Desktop Companion – Impostazioni e sveglie</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="mon"></span><b>Desktop Companion</b><small>impostazioni</small></div>
+    <nav>
+      <button data-tab="mates" class="on">👭 Personaggi</button>
+      <button data-tab="behavior">✨ Comportamento</button>
+      <button data-tab="alarms">⏰ Sveglie</button>
+    </nav>
+  </header>
+
+  <main>
+    <section data-pane="mates" class="on">
+      <h2>Personaggi sul desktop</h2>
+      <p class="hint">Puoi tenere sul desktop fino a <b id="max">4</b> personaggi insieme. «Il tuo personaggio» è quello che crei nello Studio; gli altri usano il loro modello con il tuo volto e i tuoi vestiti dello Studio.</p>
+      <div id="mates" class="list"></div>
+      <div class="row">
+        <select id="addModel" aria-label="Personaggio da aggiungere"></select>
+        <button id="add" class="primary">＋ Aggiungi personaggio</button>
+      </div>
+      <p class="hint small">Suggerimenti: <b>trascinala</b> sopra una finestra e si siederà sul bordo · <b>accarezzale la testa</b> passandoci sopra il cursore · <b>Ctrl + rotellina</b> sopra di lei per cambiare grandezza · <b>tasto destro</b> per il suo menu · <b>doppio clic</b> per lo Studio.</p>
+      <div id="pairsInfo" class="card small"></div>
+    </section>
+
+    <section data-pane="behavior">
+      <h2>Comportamento</h2>
+      <div class="card">
+        <label class="sw"><input type="checkbox" data-b="sitOnWindows"><span><b>Si siede sulle finestre</b><br><small id="winNote">Salta da una finestra all'altra e si siede sui bordi; se sposti la finestra la segue, se la chiudi cade.</small></span></label>
+        <label class="sw"><input type="checkbox" data-b="wander"><span><b>Si muove da sola</b><br><small>Cammina, si siede, salta. Se lo disattivi resta dove la metti.</small></span></label>
+        <label class="sw"><input type="checkbox" data-b="chaseCursor"><span><b>Insegue il cursore</b><br><small>Quando muovi il mouse alla sua altezza lo rincorre e prova ad afferrarlo.</small></span></label>
+        <label class="sw"><input type="checkbox" data-b="tuckAway"><span><b>Si ritira al bordo dello schermo</b><br><small>Dopo <input type="number" min="1" max="120" data-b="tuckMinutes" class="mini"> minuti senza interazioni va al bordo e sbircia; torna quando avvicini il cursore.</small></span></label>
+        <label class="sw"><input type="checkbox" data-b="clockOnClick"><span><b>Ti dice l'ora quando la tocchi</b></span></label>
+        <label class="sw"><input type="checkbox" data-b="hourly"><span><b>Annuncia l'ora piena</b><br><small>Allo scoccare di ogni ora saluta e dice che ore sono.</small></span></label>
+        <label class="sw"><input type="checkbox" data-b="pairs"><span><b>Azioni tra personaggi</b><br><small>Due personaggi vicini sullo stesso bordo si salutano, ballano o posano insieme.</small></span></label>
+        <label class="sw"><input type="checkbox" data-b="alarmSound"><span><b>Suono delle sveglie</b></span></label>
+      </div>
+    </section>
+
+    <section data-pane="alarms">
+      <h2>Sveglie</h2>
+      <p class="hint">All'ora impostata il personaggio si fa vedere, saluta con le braccia alzate e te lo ricorda (anche con una notifica di Windows). Toccala o usa il suo menu per spegnere la sveglia o posticiparla di 5 minuti.</p>
+      <div id="alarms" class="list"></div>
+      <div class="card add-alarm">
+        <input type="time" id="aTime" value="08:00" aria-label="Ora">
+        <input type="text" id="aLabel" maxlength="60" placeholder="Promemoria (facoltativo)" aria-label="Promemoria">
+        <div class="days" id="aDays"></div>
+        <button id="aAdd" class="primary">＋ Aggiungi sveglia</button>
+      </div>
+      <div class="row"><button id="aTest">🔔 Prova la sveglia adesso</button><button id="aStop">Spegni</button></div>
+    </section>
+  </main>
+  <script src="settings.js"></script>
+</body>
+</html>
