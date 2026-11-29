@@ -143,7 +143,39 @@ test('trascinata e lanciata: vola con la velocità del lancio, rimbalza sulla pa
   run(b, w, 3, 1 / 60, () => { minX = Math.min(minX, b.pos.x); });
   assert.ok(minX >= METRICS.width / 2 - 1e-6, 'resta dentro lo schermo: ' + minX);
   assert.equal(b.surf.kind, 'floor');
-  assert.ok(['stand', 'land'].includes(b.state));
+  assert.equal(b.state, 'sit', 'lasciata dall\'utente si siede dove atterra (anche sulla barra delle applicazioni)');
+});
+
+test('lasciata sopra una finestra si siede sempre; bordo senza posto per stare in piedi: resta seduta o salta via', () => {
+  const b = new MateBrain({ random: () => 0.99, metrics: { ...METRICS, sitHeight: 150 }, behavior: quiet() });
+  const w = makeWorld([{ id: 'W', x: 400, y: 600, w: 700, h: 300 }]);
+  b.place(700, 300); b.dragStart(); b.dragEnd(0, 0);
+  run(b, w, 1.5);
+  assert.equal(b.state, 'sit');
+  assert.equal(b.surf.winId, 'W');
+  // finestra vicina alla cima: c'è posto solo da seduta
+  const b2 = new MateBrain({ random: rng(21), metrics: { ...METRICS, sitHeight: 150 }, behavior: quiet() });
+  const w2 = makeWorld([{ id: 'T', x: 400, y: 200, w: 700, h: 300 }]);
+  w2.surfaces = geo.computeSurfaces(w2.list, DISPLAYS, { headroom: 150 });
+  assert.ok(w2.surfaces.some((s) => s.winId === 'T' && s.room === 200));
+  b2.place(700, 20);
+  run(b2, w2, 1.5);
+  assert.equal(b2.surf.winId, 'T');
+  assert.equal(b2.state, 'sit', 'sotto la cima dello schermo non si alza in piedi');
+  assert.equal(b2.canStand(), false);
+  b2.command('stand');
+  assert.notEqual(b2.state, 'stand');
+  assert.equal(b2.perform({ gesture: 'wave', duration: 2 }), false, 'nessun gesto in piedi dove non c\'è posto');
+});
+
+test('balla da sola con i balli della libreria', () => {
+  const b = new MateBrain({ random: rng(30), metrics: METRICS, behavior: { ...quiet(), wander: true } });
+  b.setClips([{ id: 'dance_club', loop: true, duration: 6 }, { id: 'dance_bodyroll', loop: true, duration: 5 }, { id: 'idle', loop: true }]);
+  const w = makeWorld();
+  b.place(900, 1000);
+  const seen = new Set();
+  run(b, w, 900, 1 / 30, () => { if (b.state === 'perform') seen.add(b.posture); });
+  assert.ok(seen.has('dance_club') || seen.has('dance_bodyroll'), [...seen].join(','));
 });
 
 test('salto verso un\'altra finestra: parabola e atterraggio sul bordo', () => {

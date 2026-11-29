@@ -1,7 +1,7 @@
 // Prova automatica dell'app desktop (Electron reale). Linux: senza schermo (ozone headless + SwiftShader).
 // Windows (GitHub Actions): con il desktop vero del server, quindi anche l'elenco delle finestre di sistema.
-// Verifica: finestra del personaggio trasparente con clic passanti, personaggio 3D con volto e animazioni, ancoraggi,
-// caduta sul pavimento, trascinamento, Studio e salvataggio riflesso sul desktop, impostazioni, sveglia, secondo
+// Verifica: livello trasparente per schermo, personaggio 3D con volto e tutte le animazioni, ancoraggi, caduta fluida,
+// trascinamento (si siede dove atterra), balli, Studio e salvataggio riflesso sul desktop, impostazioni, sveglia, secondo
 // personaggio; su Windows: si siede sopra una finestra vera, la segue quando si sposta e cade quando si riduce a icona.
 // Uso: node tools/desktop/smoke.mjs            (Electron di sviluppo + desktop/main.js)
 //      DC_APP="dist/installer/win-unpacked/Desktop Companion.exe" node tools/desktop/smoke.mjs   (app installabile)
@@ -38,35 +38,55 @@ const until = async (fn, ms = 60000, every = 250) => { const end = Date.now() + 
 const findWin = (re, ms = 180000) => until(() => app.windows().find((w) => re.test(w.url())) || null, ms, 300);
 
 try {
-  const mate = await findWin(/companion\.html/);
-  check('app: finestra del personaggio aperta', !!mate, mate && mate.url());
-  await mate.waitForFunction(() => window.__dcCompanion && window.__dcCompanion.ready, null, { timeout: 180000 });
-  const st = await mate.evaluate(() => { const e = window.__dcCompanion.engine; return { mode: window.__dcCompanion.mode, desktop: !!window.dcDesktop, photo: e && e.photoHead.active, clips: e ? e.anim.list().length : 0, model: e && e.model, err: window.__dcCompanion.error }; });
-  check('app: personaggio 3D caricato con volto fotografico e animazioni', st.mode === '3d' && st.desktop && st.photo && st.clips >= 18, `modello ${st.model}, ${st.clips} clip ${st.err || ''}`);
-  const win = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => ({ url: w.webContents.getURL(), top: w.isAlwaysOnTop(), resizable: w.isResizable() })));
-  const m = win.find((w) => /companion/.test(w.url));
-  check('app: finestra del personaggio senza bordi, a dimensione fissa', !!m && !m.resizable, m && `primo piano: ${m.top}`);
+  const ov = await findWin(/companion\/overlay\.html/);
+  check('app: livello trasparente dei personaggi aperto', !!ov, ov && ov.url());
+  await ov.waitForFunction(() => window.__dcOverlay && window.__dcOverlay.ready && window.__dcOverlay.views.get('m1') && window.__dcOverlay.views.get('m1').loaded, null, { timeout: 180000 });
+  const st = await ov.evaluate(() => { const v = window.__dcOverlay.views.get('m1'), e = v.engine; return { desktop: !!window.dcDesktop, photo: e && e.photoHead.active, clips: e ? e.anim.list().map((c) => c.id) : [], model: e && e.model, err: v.error }; });
+  check('app: personaggio 3D caricato con volto fotografico e tutta la libreria di animazioni', st.desktop && st.photo && st.clips.length >= 20 && ['dance_club', 'dance_bodyroll', 'vrma_greet', 'walk', 'sit'].every((c) => st.clips.includes(c)), `modello ${st.model}, ${st.clips.length} clip ${st.err || ''}`);
+  const wins = await app.evaluate(({ BrowserWindow, screen }) => ({ n: screen.getAllDisplays().length, list: BrowserWindow.getAllWindows().filter((w) => /overlay\.html/.test(w.webContents.getURL())).map((w) => ({ top: w.isAlwaysOnTop(), resizable: w.isResizable(), bounds: w.getBounds() })) }));
+  check('app: un livello per schermo, sempre in primo piano, senza bordi', wins.list.length === wins.n && wins.list.every((w) => !w.resizable), `${wins.list.length} livelli · primo piano ${wins.list.map((w) => w.top)}`);
 
   // ancoraggi e caduta sul pavimento
   let d = await until(async () => { const x = await diag(); const a = x.mates[0]; return a && a.anchors && a.surf ? x : null; }, 30000);
   const m0 = d && d.mates[0];
-  check('app: ancoraggi della figura ricevuti dal renderer', m0 && m0.anchors && m0.anchors.feet.y > m0.anchors.seat.y && m0.metrics.height > 100, m0 && `altezza ${Math.round(m0.metrics.height)} px, seduta −${Math.round(m0.metrics.sitDrop)} px`);
+  check('app: ancoraggi della figura ricevuti dal livello', m0 && m0.anchors && m0.anchors.feet.y > m0.anchors.seat.y && m0.metrics.height > 100 && m0.clips >= 20, m0 && `altezza ${Math.round(m0.metrics.height)} px (grandezza ${m0.cfg.scale}), seduta −${Math.round(m0.metrics.sitDrop)} px, ${m0.clips} clip`);
   check('app: il personaggio cade e atterra (pavimento o finestra)', m0 && m0.surf, m0 && `${m0.state} su ${m0.surf && m0.surf.kind}`);
-  console.log(`  · elenco finestre di sistema: ${d.lister ? 'sì' : 'no'} · finestre ${d.windows} · superfici ${d.surfaces.length}`);
-  if (WIN) check('app (Windows): elenco delle finestre di sistema attivo', d.lister);
+  console.log(`  · elenco finestre di sistema: ${d.lister ? 'sì' : 'no'} (thread separato: ${d.worker}) · finestre ${d.windows} · superfici ${d.surfaces.length} · enumerazione ${d.listMs} ms`);
+  if (WIN) check('app (Windows): elenco delle finestre di sistema attivo in un thread separato', d.lister && d.worker);
 
-  // trascinamento: la finestra segue, poi lasciata cade
-  const before = m0.bounds;
-  await mate.evaluate(() => { window.dcDesktop.dragStart(); window.dcDesktop.moveBy(-60, -140); });
+  // caduta fluida: posizione disegnata a ogni fotogramma, sempre verso il basso, nessuna finestra mossa
+  const ovB = wins.list[0].bounds;
+  await ov.evaluate(() => { window.__ys = []; const v = window.__dcOverlay.views.get('m1'); const f = () => { if (v.pos) window.__ys.push(v.pos.y); if (window.__ys.length < 600) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  await app.evaluate(() => globalThis.__dcTest.drop('m1', 300, 80));
+  await until(async () => { const x = await diag(); return x.mates[0].surf ? x : null; }, 10000);
+  await sleep(400);
+  const ys = await ov.evaluate(() => window.__ys);
+  // (il primo salto verso l'alto è il riposizionamento della prova: si conta dal punto più alto in poi)
+  const top = ys.indexOf(Math.min(...ys));
+  let up = 0, fallFrames = 0;
+  for (let i = top + 1; i < ys.length; i++) { if (ys[i] < ys[i - 1] - 0.5) up++; if (ys[i] > ys[i - 1] + 0.5) fallFrames++; }
+  const ovB2 = (await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /overlay\.html/.test(w.webContents.getURL())).getBounds()));
+  check('app: caduta disegnata fotogramma per fotogramma (nessun ritorno, nessuna finestra mossa)', fallFrames >= 5 && up === 0 && ovB2.x === ovB.x && ovB2.y === ovB.y, `${fallFrames} fotogrammi in caduta, ${up} all'indietro, livello ${ovB2.x},${ovB2.y}`);
+
+  // trascinamento: il personaggio segue, poi lasciato si siede dove atterra
+  const before = (await diag()).mates[0].pos;
+  await ov.evaluate(() => { window.dcDesktop.dragStart('m1'); window.dcDesktop.moveBy('m1', -60, -140); });
   await sleep(300);
   d = await diag();
   const held = d.mates[0];
-  check('app: trascinata, la finestra la segue', held.state === 'held' && held.bounds.x === before.x - 60 && held.bounds.y === before.y - 140, `${before.x},${before.y} → ${held.bounds.x},${held.bounds.y} (${held.state})`);
-  await mate.evaluate(() => window.dcDesktop.dragEnd());
-  d = await until(async () => { const x = await diag(); return x.mates[0].surf && ['stand', 'sit', 'land'].includes(x.mates[0].state) ? x : null; }, 15000);
-  check('app: lasciata, cade e torna su una superficie', !!d, d && `${d.mates[0].state}`);
-  const posture = await mate.evaluate(() => window.__dcCompanion.posture);
-  check('app: il renderer riceve la postura dal comportamento', !!posture, posture);
+  check('app: trascinata, il personaggio segue il cursore', held.state === 'held' && Math.abs(held.pos.x - before.x + 60) < 1 && Math.abs(held.pos.y - before.y + 140) < 1, `${Math.round(before.x)},${Math.round(before.y)} → ${Math.round(held.pos.x)},${Math.round(held.pos.y)} (${held.state})`);
+  await ov.evaluate(() => window.dcDesktop.dragEnd('m1'));
+  d = await until(async () => { const x = await diag(); return x.mates[0].state === 'sit' ? x : null; }, 15000);
+  check('app: lasciata, cade e si siede dove atterra', !!d, d && `${d.mates[0].state} su ${d.mates[0].surf.kind}`);
+  const posture = await ov.evaluate(() => window.__dcOverlay.views.get('m1').posture);
+  check('app: il livello riceve la postura dal comportamento', posture === 'sit', posture);
+
+  // tutti i balli e le pose restano disponibili (a comando e da soli)
+  await app.evaluate(() => globalThis.__dcTest.command('m1', 'stand'));
+  await sleep(600);
+  const ok = await app.evaluate(() => globalThis.__dcTest.perform('m1', { base: 'dance_club', duration: 3 }));
+  const danced = ok && await ov.waitForFunction(() => window.__dcOverlay.views.get('m1').engine.anim.base === 'dance_club', null, { timeout: 8000 }).then(() => true, () => false);
+  check('app: balla (balli della libreria)', danced);
 
   // Studio: si apre alla prima esecuzione; il cambio modello salvato arriva al personaggio sul desktop
   const studio = await findWin(/stage\.html/, 120000);
@@ -76,16 +96,14 @@ try {
 
   // Windows: sedersi su una finestra vera (lo Studio), seguirla, cadere quando viene ridotta a icona
   if (WIN && d.lister) {
-    await app.evaluate(() => globalThis.__dcTest.applySettingsPatch({ mates: [{ id: 'm1', model: null, scale: 0.5, x: null, y: null }] }));
-    await until(async () => { const x = await diag(); return x.mates[0].cfg.scale === 0.5 && x.mates[0].metrics.scale === 0.5 && x.mates[0].metrics.height < 400; }, 20000);
-    await app.evaluate(({ BrowserWindow }) => { const s = BrowserWindow.getAllWindows().find((w) => /stage\.html/.test(w.webContents.getURL())); s.setMinimumSize(300, 200); s.setBounds({ x: 120, y: 380, width: 640, height: 300 }); s.show(); });
+        await app.evaluate(({ BrowserWindow }) => { const s = BrowserWindow.getAllWindows().find((w) => /stage\.html/.test(w.webContents.getURL())); s.setMinimumSize(300, 200); s.setBounds({ x: 120, y: 380, width: 640, height: 300 }); s.show(); });
     await sleep(800);
     const sh = await app.evaluate(() => globalThis.__dcTest.studioHwnd());
     d = await until(async () => { const x = await diag(); return x.surfaces.some((s) => s.winId === sh) ? x : null; }, 10000);
     check('app (Windows): il bordo dello Studio è una superficie', !!d, d ? JSON.stringify(d.surfaces.filter((s) => s.winId === sh)) : `hwnd ${sh}`);
-    await app.evaluate(() => globalThis.__dcTest.drop('m1', 420, 60));
-    d = await until(async () => { const x = await diag(); const a = x.mates[0]; return a.surf && a.surf.winId === sh && ['stand', 'sit'].includes(a.state) ? x : null; }, 15000);
-    check('app (Windows): lasciata sopra una finestra, si ferma sul suo bordo', !!d, d ? `${d.mates[0].state} a y=${Math.round(d.mates[0].pos.y)}` : JSON.stringify((await diag()).mates[0].surf));
+    await app.evaluate(() => globalThis.__dcTest.release('m1', 420, 60));
+    d = await until(async () => { const x = await diag(); const a = x.mates[0]; return a.surf && a.surf.winId === sh && a.state === 'sit' ? x : null; }, 15000);
+    check('app (Windows): lasciata sopra una finestra, si siede sul suo bordo', !!d, d ? `${d.mates[0].state} a y=${Math.round(d.mates[0].pos.y)}` : JSON.stringify((await diag()).mates[0].surf));
     if (d) {
       const x0 = d.mates[0].pos.x;
       await app.evaluate(({ BrowserWindow }) => { const s = BrowserWindow.getAllWindows().find((w) => /stage\.html/.test(w.webContents.getURL())); const b = s.getBounds(); s.setBounds({ ...b, x: b.x + 100, y: b.y + 40 }); });
@@ -100,9 +118,9 @@ try {
 
   // la scelta fatta nello Studio si applica subito al personaggio sul desktop
   await studio.evaluate(async () => { const { saveCharacter } = await import('/src/engine3d/save/character-store.js'); const dd = window.__dcStage.engine.def; dd.model = 'victoria'; await saveCharacter(dd); });
-  const mate2 = await until(() => app.windows().find((w) => /companion\.html/.test(w.url())) || null, 30000);
-  await mate2.waitForFunction(() => window.__dcCompanion && window.__dcCompanion.ready && window.__dcCompanion.engine && window.__dcCompanion.engine.model === 'victoria', null, { timeout: 180000 });
-  check('app: la scelta fatta nello Studio si applica subito al personaggio sul desktop', true, 'modello victoria');
+  const ov2 = await until(() => app.windows().find((w) => /overlay\.html/.test(w.url())) || null, 30000);
+  const applied = await ov2.waitForFunction(() => { const v = window.__dcOverlay && window.__dcOverlay.views.get('m1'); return v && v.loaded && v.engine.model === 'victoria'; }, null, { timeout: 180000 }).then(() => true, () => false);
+  check('app: la scelta fatta nello Studio si applica subito al personaggio sul desktop', applied, 'modello victoria');
 
   // impostazioni e sveglia
   await app.evaluate(() => globalThis.__dcTest.openSettings());
@@ -112,7 +130,7 @@ try {
   check('app: pagina Impostazioni e sveglie, modifiche salvate e validate', saved.alarms.length === 1 && saved.alarms[0].time === '07:30' && saved.behavior.chaseCursor === false && (await sw.evaluate(() => document.querySelectorAll('#alarms .alarm').length)) === 1);
   await app.evaluate(() => globalThis.__dcTest.fireAlarm('Sveglia di prova'));
   d = await until(async () => { const x = await diag(); return x.mates[0].state === 'alarm' ? x : null; }, 15000);
-  const ring = await mate2.waitForFunction(() => window.__dcCompanion.alarm === true, null, { timeout: 15000 }).then(() => true, () => false);
+  const ring = await ov2.waitForFunction(() => window.__dcOverlay.views.get('m1').alarm === true, null, { timeout: 15000 }).then(() => true, () => false);
   check('app: la sveglia suona (personaggio in stato sveglia, fumetto)', !!d && ring);
   await app.evaluate(() => globalThis.__dcTest.dismissAlarm());
   d = await until(async () => { const x = await diag(); return x.mates[0].state !== 'alarm' && !x.ringing ? x : null; }, 10000);
@@ -121,7 +139,7 @@ try {
   // secondo personaggio
   await app.evaluate(() => globalThis.__dcTest.addMate('vivi'));
   d = await until(async () => { const x = await diag(); return x.mates.length === 2 && x.mates[1].surf ? x : null; }, 180000, 500);
-  check('app: secondo personaggio aggiunto, caricato e atterrato', !!d, d && `${d.mates[1].model} · ${d.mates[1].state}`);
+  check('app: secondo personaggio aggiunto, caricato e atterrato (stesso livello)', !!d && (await ov2.evaluate(() => window.__dcOverlay.views.size)) === 2, d && `${d.mates[1].model} · ${d.mates[1].state}`);
   check('app: nessun errore JS', errors.length === 0, errors.slice(0, 4).join(' | '));
 } catch (e) {
   check('app: prova completata senza eccezioni', false, String(e && e.message).split('\n')[0]);

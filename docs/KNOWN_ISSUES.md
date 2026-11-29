@@ -29,7 +29,8 @@ uno aggiungilo subito. Gravità: 🔴 blocca una milestone · 🟠 visibile all'
 | D-1 | ℹ | Sedersi sulle finestre funziona solo su Windows (koffi + user32/dwmapi); su macOS e Linux c'è solo il pavimento | `desktop/lib/winenum.js` |
 | D-2 | 🟡 | Provata in CI su Windows Server (WebGL software); su un PC reale con Windows 11 restano da osservare a occhio fluidità e finestre particolari (giochi a schermo intero, finestre UWP, più monitor con scaling diverso) | `desktop/` |
 | D-3 | 🟡 | Le finestre senza titolo o "tool window" sono ignorate di proposito: su alcune app (barre flottanti) non si siede | `desktop/lib/winenum.js` |
-| D-4 | 🟡 | Ogni personaggio è un contesto WebGL a qualità Ultra: con 4 personaggi su GPU deboli conviene ridurre la grandezza | `desktop/main.js` |
+| D-4 | 🟡 | Ogni personaggio è un contesto WebGL a qualità Ultra (sospeso quando è fuori dallo schermo del livello): con 4 personaggi su GPU deboli conviene ridurre la grandezza | `src/companion/overlay.js` |
+| D-6 | 🟡 | Le finestre massimizzate non hanno posto sopra il bordo: lì non si siede (come in Desktop Mate) | `desktop/lib/geometry.js` |
 | D-5 | ℹ | Nessuna voce registrata (non richiesta) e nessuna integrazione con giochi di terzi (Mahjong Soul) | — |
 
 ## Funzioni v0.2 (ereditati da `HANDOFF.md` §7, ancora validi)

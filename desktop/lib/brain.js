@@ -30,7 +30,8 @@ class MateBrain {
   constructor({ id = 'm1', random = Math.random, metrics = {}, behavior = {} } = {}) {
     this.id = id;
     this.random = random;
-    this.metrics = { height: 560, width: 120, sitDrop: 230, scale: 1, ...metrics };
+    this.metrics = { height: 560, width: 120, sitDrop: 230, sitHeight: 300, scale: 1, ...metrics };
+    this.clips = [];            // clip disponibili nel renderer [{id, loop, category, duration}] (balli, gesti)
     this.behavior = { ...DEFAULT_BEHAVIOR, ...behavior };
     this.pos = { x: 0, y: 0 };
     this.vel = { x: 0, y: 0 };
@@ -50,10 +51,15 @@ class MateBrain {
 
   setMetrics(m) { Object.assign(this.metrics, m); }
   setBehavior(b) { Object.assign(this.behavior, b); }
+  setClips(list) { this.clips = Array.isArray(list) ? list : []; }
+
+  /** In piedi ci sta solo se sopra il bordo c'è posto per tutta la figura; altrimenti resta seduta. */
+  canStand(s = this.surf) { return !!s && (s.kind === 'floor' || s.room === undefined || s.room >= this.metrics.height * 0.95); }
 
   get posture() {
     switch (this.state) {
-      case 'stand': case 'alarm': return 'stand';
+      case 'stand': return 'stand';
+      case 'alarm': return this.alarmSit ? 'sit' : 'stand';
       case 'walk': return 'walk';
       case 'sit': return 'sit';
       case 'fall': return 'fall';
@@ -91,6 +97,7 @@ class MateBrain {
     if (this.state !== 'held') return;
     const s = Math.hypot(vx, vy), k = s > MAX_THROW ? MAX_THROW / s : 1;
     this.vel = { x: vx * k, y: vy * k };
+    this._dropped = true; // lasciata dall'utente: dove atterra si siede (come in Desktop Mate)
     this._set('fall');
     this._touch();
   }
@@ -122,20 +129,27 @@ class MateBrain {
 
   _startAlarm() {
     const a = this._pendingAlarm; this._pendingAlarm = null;
-    if (this.state === 'sit' && this.surf) this.pos.y = this.surf.y;
+    // senza posto per stare in piedi resta seduta (fumetto e suono comunque)
+    this.alarmSit = this.state === 'sit' && !this.canStand();
+    if (this.state === 'sit' && this.surf && !this.alarmSit) this.pos.y = this.surf.y;
     this.facing = 0;
     this._set('alarm');
     this.alarmInfo = { label: a.label, repeat: 0, say: 0 };
     this._emit({ type: 'alarm', on: true, label: a.label });
   }
-  _stopAlarm() { this._set('stand'); this._emit({ type: 'alarm', on: false }); this._next = 6 + this.random() * 6; }
+  _stopAlarm() {
+    const sit = this.alarmSit; this.alarmSit = false;
+    this._emit({ type: 'alarm', on: false });
+    if (sit) this._sit(20 + this.random() * 40); else this._set('stand');
+    this._next = 6 + this.random() * 6;
+  }
 
   /**
    * Azione su comando (coppie, annunci): {gesture?, base?, duration, facing?, say?}. Solo se è libera.
    * @returns {boolean}
    */
   perform(p) {
-    if (!this.idle) return false;
+    if (!this.idle || !this.canStand()) return false;
     if (this.state === 'sit' && this.surf) this.pos.y = this.surf.y;
     this.perf = { duration: 3, ...p };
     this.facing = p.facing || 0;
@@ -149,7 +163,7 @@ class MateBrain {
   command(c) {
     this._touch();
     if (c === 'sit' && (this.state === 'stand' || this.state === 'walk') && this.surf) this._sit(60 + this.random() * 60);
-    else if (c === 'stand' && this.state === 'sit') this._standUp();
+    else if (c === 'stand' && this.state === 'sit') { if (this.canStand()) this._standUp(); else this._leaveSeat(); }
     else if (c === 'tuck') this._wantTuck = true;
     else if (c === 'untuck' && this.state === 'peek') this._unpeek();
   }
@@ -199,7 +213,7 @@ class MateBrain {
       found = world.surfaces.find((o) => o.kind === 'floor' && o.display === s.display);
     }
     if (!found) { this._drop(); return false; }
-    Object.assign(s, { id: found.id, x1: found.x1, x2: found.x2, y: found.y });
+    Object.assign(s, { id: found.id, x1: found.x1, x2: found.x2, y: found.y, room: found.room });
     return true;
   }
 
@@ -234,7 +248,7 @@ class MateBrain {
   }
 
   _land(s, speed) {
-    this.surf = { id: s.id, kind: s.kind, winId: s.winId, display: s.display, x1: s.x1, x2: s.x2, y: s.y };
+    this.surf = { id: s.id, kind: s.kind, winId: s.winId, display: s.display, x1: s.x1, x2: s.x2, y: s.y, room: s.room };
     if (s.kind === 'window' && this.world && this.world.windows.get(s.winId)) { const r = this.world.windows.get(s.winId); this.surf.rect = { x: r.x, y: r.y }; }
     this.vel = { x: 0, y: 0 };
     this._landSpeed = speed;
@@ -244,16 +258,19 @@ class MateBrain {
 
   _afterLanding() {
     const then = this._then; this._then = null;
+    const dropped = this._dropped; this._dropped = false;
     this.facing = 0;
     const s = this.surf;
     if (!s) { this._set('fall'); return; }
-    if (s.kind === 'window' && (then === 'sit' || (this.behavior.sitOnWindows && this.random() < 0.65))) { this._sit(25 + this.random() * 60); return; }
+    if (s.kind === 'window' && !this.behavior.sitOnWindows) { this._jumpTo(this._floorBelow(this.world), 'stand'); return; }
+    // lasciata dall'utente, arrivata con un salto "per sedersi", o senza posto per stare in piedi: si siede sul bordo
+    if (dropped || then === 'sit' || !this.canStand(s) || (s.kind === 'window' && this.random() < 0.65)) { this._sit(dropped ? 60 + this.random() * 90 : 25 + this.random() * 60); return; }
     this._set('stand');
     this._next = 3 + this.random() * 5;
   }
 
   _sit(seconds) {
-    this.facing = (this.random() < 0.5 ? -1 : 1) * 0.3; // di tre quarti: più naturale e più composta
+    this.facing = (this.random() - 0.5) * 0.3; // quasi di fronte, con una leggera variazione
 
     this._set('sit');
     this.sitFor = seconds;
@@ -261,12 +278,21 @@ class MateBrain {
   }
   _standUp() { this._set('stand'); this._next = 3 + this.random() * 6; }
 
+  /** Finita la seduta su un bordo senza posto per stare in piedi: salta altrove (o resta ancora un po'). */
+  _leaveSeat() {
+    const target = this.behavior.wander ? this._pickJump(this.world) : null;
+    if (target) { this.pos.y = this.surf.y; this._jumpTo(target, 'sit'); }
+    else this._sit(40 + this.random() * 60);
+  }
+
   _sitStep(dt) {
     this.pos.y = damp(this.pos.y, this.surf.y + this.metrics.sitDrop, 10, dt);
-    if (this.t >= this.sitFor) { this.pos.y = this.surf.y; this._standUp(); }
+    if (this.t < this.sitFor) return;
+    if (this.canStand()) { this.pos.y = this.surf.y; this._standUp(); } else this._leaveSeat();
   }
 
   _standLogic(dt, world) {
+    if (!this.canStand()) { this._sit(30 + this.random() * 60); return; }
     this.pos.y = damp(this.pos.y, this.surf.y, 14, dt);
     const c = world.cursor, b = this.behavior, m = this.metrics;
     this._chaseCool -= dt; this._playCool -= dt; this._chaseCheck -= dt;
@@ -311,13 +337,19 @@ class MateBrain {
     if (r < 0.36) {
       const margin = this.metrics.width * 0.6;
       if (s.x2 - s.x1 > margin * 2 + 40) this._walkTo(s.x1 + margin + this.random() * (s.x2 - s.x1 - 2 * margin));
-    } else if (r < 0.62) {
+    } else if (r < 0.58) {
       this._sit(30 + this.random() * 70);
-    } else if (r < 0.9 && b.sitOnWindows) {
+    } else if (r < 0.7 && this._dances().length) {
+      // ogni tanto balla da sola (tutti i balli della libreria)
+      const d = this._dances(), c = d[Math.floor(this.random() * d.length) % d.length];
+      this.perform({ base: c.id, duration: Math.min(18, Math.max(8, (c.duration || 6) * 2)) });
+    } else if (r < 0.92 && b.sitOnWindows) {
       const target = this._pickJump(world);
       if (target) this._jumpTo(target, this.random() < 0.7 ? 'sit' : 'stand');
     }
   }
+
+  _dances() { return this.clips.filter((c) => c.loop && /^dance/.test(c.id)); }
 
   _floorBelow(world) {
     const d = displayAt(world.displays, this.pos.x, this.pos.y);

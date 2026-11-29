@@ -3,6 +3,15 @@
 Cronologia sintetica, una voce per sessione (la più recente in alto). I dettagli tecnici stanno nei commit; lo stato
 corrente in `PROJECT_STATUS.md`; la prossima azione in `NEXT_SESSION_HANDOFF.md`.
 
+## Sessione — 2026-11-30 · ramo `feat/desktop-overlay-smooth` (app desktop 1.2.0)
+
+Segnalazioni dell'utente sulla 1.1.0 (Windows 11): movimento a scatti, non si siede sulle finestre, seduta brutta sulla
+barra; richiesta di non perdere balli e animazioni. Cause trovate: finestra mossa a ogni passo con timer irregolari;
+figura troppo grande (100 % ≈ 466 px) per lasciare spazio sopra i bordi; posa seduta con cosce inclinate e camera
+frontale. Rifatto il disegno con un livello per schermo (overlay.js), enumerazione delle finestre in un thread,
+grandezza automatica, seduta e camera nuove, balli autonomi e menu «Balli e pose». CI Windows: 23/23 per l'app di
+sviluppo e per quella pacchettizzata.
+
 ## Sessione — 2026-11-29 · ramo `feat/desktop-mate-parity` (app desktop 1.1.0)
 
 Richiesta: portare nell'app desktop le funzioni di *Desktop Mate* (Steam), senza voce e senza Mahjong Soul.

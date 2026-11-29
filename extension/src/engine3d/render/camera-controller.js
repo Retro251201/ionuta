@@ -6,7 +6,9 @@ import { Emitter, damp } from '../core/events.js';
 export const FRAMES = {
   full: { name: 'Figura intera', target: [0, 0.84, 0], distance: 4.15, azimuth: 0, elevation: 1 },
   upper: { name: 'Mezzo busto', target: [0, 1.24, 0], distance: 2.3, azimuth: 8, elevation: 2 },
-  face: { name: 'Viso', target: [0, 1.49, 0], distance: 1.05, azimuth: 0, elevation: 1 }
+  face: { name: 'Viso', target: [0, 1.49, 0], distance: 1.05, azimuth: 0, elevation: 1 },
+  // app desktop: figura intera vista un po' dall'alto (come chi guarda lo schermo): seduta sul bordo si vede il grembo
+  desk: { name: 'Desktop', target: [0, 0.8, 0], distance: 4.3, azimuth: 0, elevation: 9 }
 };
 
 export class CameraController extends Emitter {
@@ -64,7 +66,7 @@ export class CameraController extends Emitter {
     return true;
   }
 
-  list() { return Object.entries(FRAMES).map(([id, f]) => ({ id, name: f.name })); }
+  list() { return Object.entries(FRAMES).filter(([id]) => id !== 'desk').map(([id, f]) => ({ id, name: f.name })); }
 
   update(dt) {
     const g = this._goal;

@@ -10,7 +10,7 @@ const SCALES = [0.5, 0.6, 0.75, 0.9, 1, 1.25, 1.5, 1.75, 2];
 const MODEL_RE = /^[a-z0-9_-]{1,32}$/;
 
 function defaults() {
-  return { version: 1, mates: [{ id: 'm1', model: null, scale: 1, x: null, y: null }], behavior: { ...DEFAULT_BEHAVIOR }, alarms: [] };
+  return { version: 2, mates: [{ id: 'm1', model: null, scale: 1, x: null, y: null }], behavior: { ...DEFAULT_BEHAVIOR }, alarms: [] };
 }
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -38,7 +38,7 @@ function normalize(input, models) {
     if (typeof b[k] === 'boolean' && typeof ib[k] === 'boolean') b[k] = ib[k];
     if (k === 'tuckMinutes' && num(ib[k]) !== null) b[k] = Math.max(1, Math.min(120, Math.round(ib[k])));
   }
-  return { version: 1, mates, behavior: b, alarms: normalizeAlarms(s.alarms) };
+  return { version: 2, mates, behavior: b, alarms: normalizeAlarms(s.alarms) };
 }
 
 /** Nuovo id libero per un personaggio aggiunto. */

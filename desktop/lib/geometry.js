@@ -36,14 +36,14 @@ function displayAt(displays, x, y) {
 /**
  * @param {Array<{id:string,x:number,y:number,w:number,h:number}>} windows  in z-order, dalla più in alto
  * @param {Array<{id:any,bounds:object,workArea:object}>} displays
- * @param {{headroom?:number, minSegment?:number}} opts  headroom: spazio libero richiesto sopra il bordo (altezza del personaggio)
+ * @param {{headroom?:number, minSegment?:number}} opts  headroom: spazio libero minimo sopra il bordo (personaggio seduto)
  * @returns {Array<{id:string, kind:'floor'|'window', winId?:string, display:any, x1:number, x2:number, y:number}>}
  */
 function computeSurfaces(windows, displays, { headroom = 0, minSegment = MIN_SEGMENT } = {}) {
   const out = [];
   for (const d of displays) {
     const wa = d.workArea;
-    out.push({ id: 'floor:' + d.id, kind: 'floor', display: d.id, x1: wa.x, x2: wa.x + wa.width, y: wa.y + wa.height });
+    out.push({ id: 'floor:' + d.id, kind: 'floor', display: d.id, x1: wa.x, x2: wa.x + wa.width, y: wa.y + wa.height, room: wa.y + wa.height - d.bounds.y });
   }
   windows.forEach((w, i) => {
     const y = w.y;
@@ -57,7 +57,8 @@ function computeSurfaces(windows, displays, { headroom = 0, minSegment = MIN_SEG
       const o = windows[j];
       if (o.y <= y && o.y + o.h > y) segs = subtractInterval(segs, o.x, o.x + o.w);
     }
-    segs.filter(([a, b]) => b - a >= minSegment).forEach(([a, b], k) => out.push({ id: `win:${w.id}:${k}`, kind: 'window', winId: w.id, display: d.id, x1: a, x2: b, y }));
+    // room: spazio libero sopra il bordo (fino alla cima dello schermo): decide se ci si può stare in piedi o solo seduti
+    segs.filter(([a, b]) => b - a >= minSegment).forEach(([a, b], k) => out.push({ id: `win:${w.id}:${k}`, kind: 'window', winId: w.id, display: d.id, x1: a, x2: b, y, room: y - d.bounds.y }));
   });
   return out;
 }
