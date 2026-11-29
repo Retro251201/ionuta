@@ -6,6 +6,21 @@ Il lavoro in corso tra una versione e l'altra è descritto in `PROJECT_STATUS.md
 ## In sviluppo – verso la 1.0 Premium
 - Prossima milestone: M2 (character engine). Vedi `PROJECT_STATUS.md`.
 
+## App desktop 1.1.0 – 29 nov 2026 (vita sul desktop in stile Desktop Mate)
+- **Si siede sulle finestre di Windows**: cade, atterra sul bordo superiore visibile delle finestre (z-order), salta
+  dall'una all'altra, segue la finestra quando la sposti e cade quando la chiudi, la riduci a icona o viene coperta.
+- **Fisica**: gravità, lanci con la velocità del trascinamento, rimbalzi sui lati dello schermo, atterraggio.
+- **Cursore**: lo guarda ovunque sullo schermo, lo rincorre quando lo muovi alla sua altezza, prova ad afferrarlo.
+- **Carezza sulla testa** (cursore avanti e indietro), reazioni al tocco, **ora** al tocco e all'ora piena.
+- **Sveglie** (ora, promemoria, giorni): compare, alza le braccia, suono generato e notifica di Windows; spegni o posticipa.
+- **Più personaggi** (fino a 4) con **azioni di coppia** sincronizzate e coppie speciali.
+- **Grandezza** 50–200 % (menu, impostazioni, Ctrl + rotellina) · **si ritira al bordo** dopo N minuti senza interazioni.
+- Nuove clip native: camminata, seduta sul bordo, caduta, presa in braccio, volo, accovacciata, sbircia (sinistra/destra),
+  gioco con il cursore, carezza, sveglia. Le clip di sistema non compaiono nelle pose casuali né nello Studio.
+- Nuova pagina **Impostazioni e sveglie**; menu del personaggio (tasto destro) e della tray ampliati.
+- Prove: 21 test unitari del comportamento, 20 controlli QA del renderer, prova Electron reale su Windows in CI
+  (app di sviluppo e app pacchettizzata) prima di costruire e pubblicare l'installer.
+
 ## v0.3.0 – 10 nov 2026 (anteprima del personaggio 3D)
 - **Anteprima 3D**: nuova finestra (popup → «🧊 Anteprima 3D», oppure Opzioni → Aspetto) con un vero personaggio 3D
   — mesh, scheletro umanoide, skinning, materiali toon con contorni, ombre — reso in locale con three.js e three-vrm

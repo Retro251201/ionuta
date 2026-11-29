@@ -3,6 +3,13 @@
 Documento per riprendere il lavoro da una chat **completamente nuova**. Prima leggi `CLAUDE.md` (regole e protocollo
 di ripresa), poi questo file. Va riscritto a ogni fine sessione e a ogni checkpoint importante.
 
+> **Aggiornamento 2026-11-29 — app desktop 1.1.0.** Il lavoro più recente è sull'app desktop (`desktop/`), non sulle
+> milestone qui sotto: vita sul desktop in stile Desktop Mate (finestre, cursore, carezze, sveglie, più personaggi,
+> grandezza, ritirata al bordo). Architettura e prove in `docs/DESKTOP_APP.md`. Ramo `feat/desktop-mate-parity` → PR
+> verso `main`, tag `v1.1.0` (il workflow «Installer Windows» prova l'app su Windows e pubblica l'installer).
+> Prossimi passi sensati: osservare l'app su un PC Windows 11 reale (KNOWN_ISSUES D-2), poi riprendere la `EXACT NEXT
+> ACTION` qui sotto (animazioni Mesh2Motion) se si vogliono movimenti più naturali della camminata procedurale.
+
 | Campo | Valore |
 |---|---|
 | Data e ora | 2026-11-10 22:00 UTC (fine sessione 2) |

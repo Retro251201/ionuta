@@ -22,6 +22,16 @@ uno aggiungilo subito. Gravità: 🔴 blocca una milestone · 🟠 visibile all'
 | 3D-18 | 🟡 | Il capo `legwear_socks_knee` è una calza sopra il ginocchio (il nome mostrato è corretto, l'id storico no) | `wardrobe/catalog/items.js` | M4 |
 | 3D-19 | 🟡 | Maglia rimboccata: leggero rigonfiamento alla vita in alcune pose | `wardrobe/forge/garment-forge.js` | M4 |
 
+## App desktop
+
+| # | Gravità | Problema | Dove |
+|---|---|---|---|
+| D-1 | ℹ | Sedersi sulle finestre funziona solo su Windows (koffi + user32/dwmapi); su macOS e Linux c'è solo il pavimento | `desktop/lib/winenum.js` |
+| D-2 | 🟡 | Provata in CI su Windows Server (WebGL software); su un PC reale con Windows 11 restano da osservare a occhio fluidità e finestre particolari (giochi a schermo intero, finestre UWP, più monitor con scaling diverso) | `desktop/` |
+| D-3 | 🟡 | Le finestre senza titolo o "tool window" sono ignorate di proposito: su alcune app (barre flottanti) non si siede | `desktop/lib/winenum.js` |
+| D-4 | 🟡 | Ogni personaggio è un contesto WebGL a qualità Ultra: con 4 personaggi su GPU deboli conviene ridurre la grandezza | `desktop/main.js` |
+| D-5 | ℹ | Nessuna voce registrata (non richiesta) e nessuna integrazione con giochi di terzi (Mahjong Soul) | — |
+
 ## Funzioni v0.2 (ereditati da `HANDOFF.md` §7, ancora validi)
 
 | # | Gravità | Problema |
