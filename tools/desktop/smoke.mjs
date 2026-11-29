@@ -61,10 +61,12 @@ try {
   await until(async () => { const x = await diag(); return x.mates[0].surf ? x : null; }, 10000);
   await sleep(400);
   const ys = await ov.evaluate(() => window.__ys);
+  // (il primo salto verso l'alto è il riposizionamento della prova: si conta dal punto più alto in poi)
+  const top = ys.indexOf(Math.min(...ys));
   let up = 0, fallFrames = 0;
-  for (let i = 1; i < ys.length; i++) { if (ys[i] < ys[i - 1] - 0.5) up++; if (ys[i] > ys[i - 1] + 0.5) fallFrames++; }
+  for (let i = top + 1; i < ys.length; i++) { if (ys[i] < ys[i - 1] - 0.5) up++; if (ys[i] > ys[i - 1] + 0.5) fallFrames++; }
   const ovB2 = (await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /overlay\.html/.test(w.webContents.getURL())).getBounds()));
-  check('app: caduta disegnata fotogramma per fotogramma (nessun ritorno, nessuna finestra mossa)', fallFrames >= 5 && up === 0 && ovB2.x === ovB.x && ovB2.y === ovB.y, `${fallFrames} fotogrammi in caduta`);
+  check('app: caduta disegnata fotogramma per fotogramma (nessun ritorno, nessuna finestra mossa)', fallFrames >= 5 && up === 0 && ovB2.x === ovB.x && ovB2.y === ovB.y, `${fallFrames} fotogrammi in caduta, ${up} all'indietro, livello ${ovB2.x},${ovB2.y}`);
 
   // trascinamento: il personaggio segue, poi lasciato si siede dove atterra
   const before = (await diag()).mates[0].pos;
