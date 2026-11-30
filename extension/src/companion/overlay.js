@@ -16,13 +16,13 @@ const DC = globalThis.DC;
 const D = globalThis.dcDesktop;
 const params = new URLSearchParams(location.search);
 const QUALITY = params.get('q') || 'ultra';
-const BASE_W = 340, BASE_H = 600;
+const BASE_W = 480, BASE_H = 600; // largo abbastanza per la figura sdraiata
 const DELAY = 45; // ms di ritardo dell'interpolazione: assorbe la cadenza irregolare dei campioni
 
 /** Posture del comportamento → clip di fondo (le altre posture sono già id di clip: balli). */
-const POSTURE_CLIP = { stand: 'idle', walk: 'walk', sit: 'sit', fall: 'fall', air: 'air', crouch: 'crouch', held: 'held', peek_l: 'peek_l', peek_r: 'peek_r' };
+const POSTURE_CLIP = { stand: 'idle', walk: 'walk', sit: 'sit', fall: 'fall', air: 'air', crouch: 'crouch', held: 'held', peek_l: 'peek_l', peek_r: 'peek_r', lie: 'lie', sleep: 'sleep' };
 const QUICK = new Set(['walk', 'fall', 'air', 'crouch', 'held']);
-const GROUNDED = new Set(['idle', 'walk', 'crouch', 'peek_l', 'peek_r']); // posture con i piedi a terra (ombra a terra)
+const GROUNDED = new Set(['idle', 'walk', 'crouch', 'peek_l', 'peek_r', 'lie', 'sleep']); // posture con i piedi a terra (ombra a terra)
 
 function resolveHead(h) {
   const e = DC.headById(h.photoId);
@@ -125,7 +125,7 @@ class MateView {
     const fade = QUICK.has(clip) || QUICK.has(e.anim.base) ? 0.22 : 0.45;
     // tornando in piedi un gesto appena partito (reazione a un tocco) continua; ogni altra postura lo interrompe
     if (clip === 'idle') e.anim.setBase('idle', { fade }); else e.anim.play(clip, { fade });
-    e.look.strength = clip === 'idle' || clip === 'sit' ? 1 : 0.45;
+    e.look.strength = clip === 'idle' || clip === 'sit' ? 1 : clip === 'sleep' ? 0 : clip === 'lie' ? 0.3 : 0.45;
     // l'ombra a terra solo quando i piedi poggiano (da seduta o in aria starebbe sospesa nel vuoto)
     e.render.setShadowCatcher(GROUNDED.has(clip) || !POSTURE_CLIP[p]);
   }

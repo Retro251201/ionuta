@@ -87,6 +87,12 @@ try {
   const ok = await app.evaluate(() => globalThis.__dcTest.perform('m1', { base: 'dance_club', duration: 3 }));
   const danced = ok && await ov.waitForFunction(() => window.__dcOverlay.views.get('m1').engine.anim.base === 'dance_club', null, { timeout: 8000 }).then(() => true, () => false);
   check('app: balla (balli della libreria)', danced);
+  await sleep(3500);
+  await app.evaluate(() => globalThis.__dcTest.command('m1', 'sleep'));
+  const slept = await ov.waitForFunction(() => { const v = window.__dcOverlay.views.get('m1'); return v.posture === 'sleep' && v.engine.anim.base === 'sleep'; }, null, { timeout: 8000 }).then(() => true, () => false);
+  await app.evaluate(() => globalThis.__dcTest.command('m1', 'wake'));
+  const woke = await ov.waitForFunction(() => window.__dcOverlay.views.get('m1').engine.anim.current === 'stretch', null, { timeout: 8000 }).then(() => true, () => false);
+  check('app: si sdraia e dorme, svegliata si stiracchia', slept && woke);
 
   // Studio: si apre alla prima esecuzione; il cambio modello salvato arriva al personaggio sul desktop
   const studio = await findWin(/stage\.html/, 120000);
@@ -114,6 +120,17 @@ try {
       check('app (Windows): finestra ridotta a icona → cade sul pavimento', !!d);
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /stage\.html/.test(w.webContents.getURL())).restore());
     }
+    // una finestra nuova: il personaggio ci salta sopra e si siede sul bordo
+    await sleep(2500);
+    const nh = await app.evaluate(({ BrowserWindow }) => {
+      const w = new BrowserWindow({ x: 300, y: 430, width: 520, height: 260, title: 'Finestra nuova di prova', show: true, backgroundColor: '#ffffff' });
+      w.loadURL('data:text/html,<title>Finestra nuova di prova</title><h1>prova</h1>');
+      globalThis.__newTestWin = w;
+      return globalThis.__dcTest.hwnd ? globalThis.__dcTest.hwnd(w) : '';
+    });
+    d = await until(async () => { const x = await diag(); const a = x.mates[0]; return x.lastNewWindow && x.lastNewWindow.id === nh && a.surf && a.surf.winId === nh && a.state === 'sit' ? x : null; }, 15000);
+    check('app (Windows): apro una finestra nuova → ci salta sopra e si siede', !!d, d ? `y=${Math.round(d.mates[0].pos.y)}` : JSON.stringify({ nh, last: (await diag()).lastNewWindow, surf: (await diag()).mates[0].surf, state: (await diag()).mates[0].state }));
+    await app.evaluate(() => { globalThis.__newTestWin.destroy(); });
   }
 
   // la scelta fatta nello Studio si applica subito al personaggio sul desktop

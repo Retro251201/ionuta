@@ -346,3 +346,103 @@ test('coppie: vicine sullo stesso bordo e libere; azione speciale per le coppie 
   assert.equal(a.brain.posture, 'dance_club');
   assert.equal(a.brain.facing, 0.7);
 });
+
+// ------------------------------------------------------------------ finestre appena aperte
+const { NewWindowWatcher } = require('../../desktop/lib/new-windows.js');
+
+test('finestre nuove: ignorate quelle già aperte all\'avvio, riconosciute quando sono ferme, una sola volta', () => {
+  const nw = new NewWindowWatcher({ settle: 700 });
+  const A = { id: 'A', x: 0, y: 300, w: 500, h: 300 }, B = { id: 'B', x: 600, y: 400, w: 500, h: 300 };
+  assert.deepEqual(nw.update([A], 0), [], 'il primo elenco non conta');
+  assert.deepEqual(nw.update([A, B], 150), []);
+  assert.deepEqual(nw.update([A, { ...B, x: 620 }], 500), [], 'si sta ancora spostando (animazione di apertura)');
+  assert.deepEqual(nw.update([A, { ...B, x: 620 }], 1000), []);
+  assert.deepEqual(nw.update([A, { ...B, x: 620 }], 1250), ['B']);
+  assert.deepEqual(nw.update([A, { ...B, x: 620 }], 3000), [], 'una sola volta');
+  // ridotta a icona e poi ripristinata: conta di nuovo come aperta
+  nw.update([A], 3200);
+  nw.update([A, B], 3400);
+  assert.deepEqual(nw.update([A, B], 4200), ['B']);
+  // aperta e chiusa subito: niente
+  nw.update([A, B, { id: 'C', x: 0, y: 500, w: 300, h: 200 }], 5000);
+  assert.deepEqual(nw.update([A, B], 6000), []);
+});
+
+test('finestra appena aperta: ci salta sopra e si siede sul bordo (se è libera e c\'è posto)', () => {
+  const b = new MateBrain({ random: rng(40), metrics: { ...METRICS, sitHeight: 150 }, behavior: quiet({ followNewWindows: true }) });
+  const w = makeWorld();
+  b.place(300, 1000); run(b, w, 1.5);
+  assert.equal(b.surf.kind, 'floor');
+  w.set([{ id: 'N', x: 1000, y: 500, w: 600, h: 400 }]);
+  assert.equal(b.goToWindow('N', w), true);
+  assert.equal(b.posture, 'crouch', 'si prepara al salto');
+  run(b, w, 3);
+  assert.equal(b.surf.winId, 'N');
+  assert.equal(b.state, 'sit');
+  assert.ok(b.pos.x > 1000 && b.pos.x < 1600);
+  // già sopra: non riparte; presa in braccio: non va; opzione spenta: non va
+  assert.equal(b.goToWindow('N', w), false);
+  w.set([{ id: 'N', x: 1000, y: 500, w: 600, h: 400 }, { id: 'M', x: 100, y: 600, w: 500, h: 300 }]);
+  b.dragStart();
+  assert.equal(b.goToWindow('M', w), false);
+  b.dragEnd(0, 0); run(b, w, 3);
+  b.setBehavior({ followNewWindows: false });
+  assert.equal(b.goToWindow('M', w), false);
+  // finestra senza posto sopra (massimizzata): non va
+  b.setBehavior({ followNewWindows: true });
+  w.set([{ id: 'MAX', x: 0, y: 0, w: 1920, h: 1040 }]);
+  assert.equal(b.goToWindow('MAX', w), false);
+});
+
+// ------------------------------------------------------------------ sdraiata, pisolino, capogiro
+test('quando non ci sei si sdraia e si addormenta; quando torni si sveglia, si stiracchia e ti saluta', () => {
+  const b = new MateBrain({ random: rng(50), metrics: METRICS, behavior: quiet({ sleepWhenAway: true, sleepMinutes: 1 }) });
+  const cursor = { x: 1500, y: 200, idle: 0 };
+  const w = makeWorld([], cursor);
+  b.place(900, 1000); run(b, w, 1);
+  run(b, w, 70, 1 / 30, () => { cursor.idle += 1 / 30; });
+  assert.equal(b.state, 'sleep');
+  assert.equal(b.posture, 'sleep');
+  assert.ok(Math.abs(b.pos.y - 1040) < 1, 'sdraiata sul bordo');
+  b.drain();
+  run(b, w, 10, 1 / 30, () => { cursor.idle += 1 / 30; });
+  assert.ok(b.drain().some((e) => e.type === 'say' && e.text === '💤'), 'zzz');
+  cursor.idle = 0.1;
+  run(b, w, 0.2, 1 / 30, () => { cursor.idle = 0.1; });
+  const ev = b.drain();
+  assert.ok(ev.some((e) => e.type === 'gesture' && e.clip === 'stretch'), 'si stiracchia');
+  assert.ok(ev.some((e) => e.type === 'say' && /Bentornat|Eccoti/.test(e.text)), JSON.stringify(ev));
+  assert.equal(b.posture, 'stand');
+});
+
+test('sdraiata a comando solo dove il bordo è abbastanza lungo; un tocco la sveglia', () => {
+  const b = new MateBrain({ random: rng(51), metrics: METRICS, behavior: quiet() });
+  const w = makeWorld([{ id: 'S', x: 800, y: 600, w: 120, h: 300 }]); // bordo corto: 120 px < figura sdraiata (~300 px)
+  b.place(860, 300); run(b, w, 2);
+  assert.equal(b.surf.winId, 'S');
+  assert.equal(b._canLieHere(), false);
+  const w2 = makeWorld();
+  const c = new MateBrain({ random: rng(52), metrics: METRICS, behavior: quiet() });
+  c.place(900, 1000); run(c, w2, 1);
+  c.command('lie');
+  assert.equal(c.posture, 'lie');
+  c.command('sleep');
+  assert.equal(c.posture, 'sleep');
+  c.tap();
+  assert.ok(['stand', 'perform'].includes(c.state));
+  assert.ok(c.drain().some((e) => e.type === 'gesture' && e.clip === 'stretch'));
+});
+
+test('scossa mentre la trascini: atterrando le gira la testa', () => {
+  const b = new MateBrain({ random: rng(53), metrics: METRICS, behavior: quiet() });
+  const w = makeWorld();
+  b.place(900, 1000); run(b, w, 1);
+  b.dragStart();
+  for (let i = 0; i < 12; i++) { w.now += 60; b.now = w.now; b.dragMove(i % 2 ? 40 : -40, 0); }
+  b.dragEnd(0, 0);
+  b.drain();
+  run(b, w, 2);
+  const ev = b.drain();
+  assert.ok(ev.some((e) => e.type === 'gesture' && e.clip === 'dizzy'), JSON.stringify(ev));
+  assert.ok(ev.some((e) => e.type === 'say' && /gira|scuot/.test(e.text)));
+});

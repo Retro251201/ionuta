@@ -36,7 +36,7 @@ function normalize(input, models) {
   const ib = s.behavior && typeof s.behavior === 'object' ? s.behavior : {};
   for (const k of Object.keys(b)) {
     if (typeof b[k] === 'boolean' && typeof ib[k] === 'boolean') b[k] = ib[k];
-    if (k === 'tuckMinutes' && num(ib[k]) !== null) b[k] = Math.max(1, Math.min(120, Math.round(ib[k])));
+    if (/Minutes$/.test(k) && num(ib[k]) !== null) b[k] = Math.max(1, Math.min(120, Math.round(ib[k])));
   }
   return { version: 2, mates, behavior: b, alarms: normalizeAlarms(s.alarms) };
 }

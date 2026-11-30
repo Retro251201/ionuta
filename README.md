@@ -3,10 +3,10 @@
 Una companion in stile *desktop mate* (tipo quelle di Steam) che vive sopra ogni pagina web e in una finestra "desktop".
 Il **corpo** è un'anime girl vettoriale animata (SVG procedurale con sfumature morbide, **17 outfit**, capelli e accessori); la **testa** è la **tua foto reale ritagliata, non modificata e non cartoon** (5 varianti dalle foto fornite + **le tue foto caricate dalle opzioni**).
 
-## 🖥️ App desktop per Windows · v1.2.0
+## 🖥️ App desktop per Windows · v1.3.0
 I personaggi 3D vivono **direttamente sul desktop**, sopra tutte le finestre, come in *Desktop Mate*:
 si **siedono sui bordi delle finestre** e saltano dall'una all'altra (se sposti la finestra la seguono, se la chiudi
-cadono), **inseguono e provano ad afferrare il cursore**, si lasciano **accarezzare la testa**, si **trascinano e si
+cadono; quando **apri una finestra nuova** ci saltano sopra), **inseguono e provano ad afferrare il cursore**, si lasciano **accarezzare la testa**, si **trascinano e si
 lanciano**, ti dicono l'ora, ti svegliano con le **sveglie**, stanno **in compagnia** (fino a 4, con azioni di coppia
 in sincrono), cambiano **grandezza** (50–200 %) e quando non li usi **si ritirano al bordo dello schermo**.
 Scarica l'installer **Desktop-Companion-Setup-*.exe** dalle [Releases](https://github.com/Retro251201/ionuta/releases).

@@ -23,11 +23,12 @@ const AL = require('./lib/alarms');
 const PAIRS = require('./lib/pairs');
 const L = require('./lib/lines');
 const { createWindowLister, hwndOf } = require('./lib/winenum');
+const { NewWindowWatcher } = require('./lib/new-windows');
 
 // in sviluppo: ../extension; nell'app pacchettizzata: ./extension (copiata dallo script di build)
 const ROOT = fs.existsSync(path.join(__dirname, 'extension')) ? path.join(__dirname, 'extension') : path.join(__dirname, '..', 'extension');
 const UI = path.join(__dirname, 'ui');
-const BASE_W = 340, BASE_H = 600;
+const BASE_W = 480, BASE_H = 600; // riquadro di un personaggio a grandezza 100 % (largo: ci sta anche sdraiata)
 const APP_ID = 'com.retro251201.desktopcompanion';
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
@@ -100,11 +101,25 @@ function updateSurfaces() {
   for (const m of mates.values()) headroom = Math.max(headroom, m.brain.metrics.sitHeight * 0.9);
   world.surfaces = geo.computeSurfaces(world.list, world.displays, { headroom });
 }
+const newWindows = new NewWindowWatcher();
 function setWindowList(raw) {
   world.list = settings.behavior.sitOnWindows ? raw.map(toDip) : [];
   world.windows = new Map(world.list.map((w) => [w.id, w]));
   updateSurfaces();
+  // finestra appena aperta: il personaggio libero più vicino ci salta sopra e si siede sul bordo
+  const fresh = newWindows.update(world.list, Date.now());
+  if (hidden || !settings.behavior.followNewWindows) return;
+  for (const id of fresh) goToNewWindow(id);
 }
+function goToNewWindow(id) {
+  const w = world.windows.get(id);
+  if (!w) return false;
+  const cx = w.x + w.w / 2;
+  const order = [...mates.values()].filter((m) => m.placed).sort((a, b) => Math.abs(a.brain.pos.x - cx) - Math.abs(b.brain.pos.x - cx));
+  for (const m of order) if (m.brain.goToWindow(id, world)) { lastNewWindow = { id, mate: m.cfg.id, at: Date.now() }; return true; }
+  return false;
+}
+let lastNewWindow = null;
 
 // elenco delle finestre di Windows in un thread separato (fallback: nello stesso thread)
 let lister = null, listWorker = null, listPending = false, listSeq = 0, listerOk = false;
@@ -246,7 +261,7 @@ function syncMates() {
 // ------------------------------------------------------------------ ciclo del comportamento
 let lastTick = Date.now(), lastMinute = '', pairCheck = 0;
 const pairCooldown = new Map();
-const MOVING = new Set(['fall', 'jump', 'prep', 'land', 'walk', 'held', 'peek']);
+const MOVING = new Set(['fall', 'jump', 'prep', 'land', 'walk', 'held', 'peek']); // (sdraiata e addormentata: ciclo lento, risparmio)
 const MARGIN = 420; // un personaggio vicino al bordo di uno schermo viene già caricato anche nel livello accanto
 
 const sig = (m) => `${m.cfg.model || ''}|${m.cfg.scale}`;
@@ -285,10 +300,11 @@ function loop() {
       for (const m of mates.values()) {
         if (!m.placed) continue;
         m.brain.tick(dt, world);
-        for (const e of m.brain.drain()) sendEvent(m, e.type === 'alarm' ? { ...e, sound: settings.behavior.alarmSound } : e);
         if (MOVING.has(m.brain.state)) busy = true;
       }
+      // prima posizioni e posture, poi gesti e frasi: un gesto arriva quando il livello sa già che lei è in piedi
       sendFrames(now);
+      for (const m of mates.values()) for (const e of m.brain.drain()) sendEvent(m, e.type === 'alarm' ? { ...e, sound: settings.behavior.alarmSound } : e);
     }
     minuteChecks(new Date(now));
     if (!hidden && settings.behavior.pairs && mates.size > 1 && now - pairCheck > 12000) { pairCheck = now; checkPairs(now); }
@@ -433,6 +449,8 @@ function mateMenu(m) {
     { type: 'separator' },
     b.state === 'sit' ? { label: 'Alzati', click: () => b.command('stand') } : { label: 'Siediti qui', enabled: b.state === 'stand' || b.state === 'walk', click: () => b.command('sit') },
     { label: 'Balli e pose', enabled: anims.length > 0, submenu: anims.length ? anims : [{ label: '—', enabled: false }] },
+    b.state === 'sleep' || b.state === 'lie' ? { label: 'Svegliati', click: () => b.command('wake') } : { label: 'Sdraiati', enabled: ['stand', 'walk', 'sit'].includes(b.state), click: () => b.command('lie') },
+    { label: 'Fai un pisolino 💤', enabled: ['stand', 'walk', 'sit', 'lie'].includes(b.state), click: () => b.command('sleep') },
     b.state === 'peek' ? { label: 'Torna qui', click: () => b.command('untuck') } : { label: 'Riposa al bordo dello schermo', click: () => b.command('tuck') },
     { label: 'Dimmi l\'ora', click: () => sendEvent(m, { type: 'say', text: L.timeLine(new Date()) }) },
     { label: 'Grandezza', submenu: scaleMenu(m) },
@@ -511,13 +529,14 @@ ipcMain.handle('dc:alarm:dismiss', () => { dismissAlarm(); return true; });
 
 // diagnostica per le prove automatiche (tools/desktop/smoke.mjs)
 globalThis.__dcDiag = () => ({
-  lister: listerOk, worker: !!listWorker, listMs: world.listMs, windows: world.list.length, surfaces: world.surfaces.map((s) => ({ kind: s.kind, winId: s.winId, x1: s.x1, x2: s.x2, y: s.y, room: s.room })),
+  lister: listerOk, worker: !!listWorker, lastNewWindow, listMs: world.listMs, windows: world.list.length, surfaces: world.surfaces.map((s) => ({ kind: s.kind, winId: s.winId, x1: s.x1, x2: s.x2, y: s.y, room: s.room })),
   ringing: !!ringing, hidden,
   overlays: [...overlays.values()].map((o) => ({ display: o.display.id, ready: o.ready, members: [...o.members.keys()], bounds: o.win && o.win.getBounds(), hwnd: o.hwnd })),
   mates: [...mates.values()].map((m) => ({ id: m.cfg.id, model: m.model, cfg: m.cfg, placed: m.placed, state: m.brain.state, posture: m.brain.posture, facing: m.brain.facing, pos: m.brain.pos, surf: m.brain.surf && { kind: m.brain.surf.kind, winId: m.brain.surf.winId, y: m.brain.surf.y, room: m.brain.surf.room }, metrics: m.brain.metrics, rect: m.rect(), anchors: m.anchors, clips: (m.clips || []).length }))
 });
 globalThis.__dcTest = {
   drop: (id, x, y) => { const m = mates.get(id); if (m) m.brain.place(x, y); },
+  hwnd: (win) => hwndOf(win),
   release: (id, x, y) => { const m = mates.get(id); if (m) { m.brain.place(x, y); m.brain.dragStart(); m.brain.dragEnd(0, 0); } },
   fireAlarm, dismissAlarm, applySettingsPatch, addMate, removeMate, openSettings, openStudio,
   studioHwnd: () => (studio ? hwndOf(studio) : ''),

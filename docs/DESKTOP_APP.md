@@ -1,6 +1,6 @@
 # App desktop (Electron) — vita sul desktop
 
-Versione dell'app: **1.2.0** (`desktop/package.json`). Installer Windows costruito e provato da GitHub Actions
+Versione dell'app: **1.3.0** (`desktop/package.json`). Installer Windows costruito e provato da GitHub Actions
 (`.github/workflows/installer.yml`) e pubblicato nelle Releases a ogni tag `v*`.
 
 ## Cosa fa (funzioni in stile Desktop Mate)
@@ -8,6 +8,9 @@ Versione dell'app: **1.2.0** (`desktop/package.json`). Installer Windows costrui
 | Funzione | Come |
 |---|---|
 | Si siede sopra le finestre | Trascinala e lasciala: cade e **si siede** dove atterra (bordo superiore di una finestra o barra delle applicazioni), cosce sul bordo e gambe a penzoloni. Sui bordi vicini alla cima dello schermo, dove non c'è posto per stare in piedi, resta seduta. Da sola salta da una finestra all'altra. Se sposti la finestra la segue; se la chiudi, la riduci a icona o un'altra finestra copre il punto dove sta, cade. Solo Windows |
+| Finestre nuove | Quando apri una finestra (o ne ripristini una ridotta a icona), appena smette di muoversi (0,7 s) il personaggio libero più vicino ci salta sopra e si siede sul bordo. Non succede se è in braccio, in volo o con la sveglia, se la finestra è massimizzata o se l'opzione «Va sulle finestre che apri» è spenta |
+| Sdraiata e pisolino | Ogni tanto si sdraia sul fianco lungo il bordo; se il cursore resta fermo per 3 minuti (opzione) si addormenta con i «💤»; quando torni si sveglia, si stiracchia sbadigliando e ti dà il bentornato. Anche dal menu: «Sdraiati», «Fai un pisolino», «Svegliati» |
+| Capogiro e stiracchiate | Se la scuoti mentre la trascini, atterrando le gira la testa; ogni tanto si stiracchia |
 | Fisica | Gravità, lanci (la velocità del trascinamento diventa quella del lancio), rimbalzo sui lati dello schermo, atterraggio accovacciato |
 | Gioca con il cursore | Lo guarda ovunque sullo schermo; se lo muovi alla sua altezza lo rincorre; se è appena sopra la testa prova ad afferrarlo (a volte con un saltello) |
 | Interazioni | Clic: reazione e frase (spesso ti dice l'ora). Cursore avanti e indietro sulla testa: **carezza** (occhi chiusi felici). Tasto destro: menu. Doppio clic: Studio. Ctrl + rotellina: grandezza |
@@ -34,6 +37,7 @@ desktop/lib/geometry.js superfici: pavimento (fondo dell'area di lavoro di ogni 
 desktop/lib/winenum-worker.js  thread separato che elenca le finestre (il ciclo non si blocca mai)
 desktop/lib/winenum.js finestre di Windows con koffi (EnumWindows, DwmGetWindowAttribute: bordi reali e finestre
                        "cloaked", IsIconic, stili tool/noactivate, classi di sistema escluse). Altrove: null
+desktop/lib/new-windows.js  riconosce le finestre appena aperte e ferme
 desktop/lib/alarms.js · settings.js · pairs.js · lines.js   logica pura (sveglie, impostazioni validate, coppie, frasi)
 desktop/ui/            pagina Impostazioni e sveglie (CSP restrittiva, parla solo con window.dcDesktop)
 extension/src/companion/overlay.js     il livello di uno schermo: un motore 3D per personaggio in un riquadro spostato con

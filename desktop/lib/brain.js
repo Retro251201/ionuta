@@ -15,7 +15,8 @@ const PREP = 0.22, LAND = 0.28;
 const ALARM_TIMEOUT = 120;   // s: la sveglia smette da sola
 
 const DEFAULT_BEHAVIOR = {
-  sitOnWindows: true, wander: true, chaseCursor: true, tuckAway: true, tuckMinutes: 10,
+  sitOnWindows: true, followNewWindows: true, wander: true, chaseCursor: true, tuckAway: true, tuckMinutes: 10,
+  sleepWhenAway: true, sleepMinutes: 3,
   clockOnClick: true, hourly: true, pairs: true, alarmSound: true
 };
 
@@ -68,6 +69,8 @@ class MateBrain {
       case 'held': return 'held';
       case 'peek': return this.peek && this.peek.side > 0 ? 'peek_r' : 'peek_l';
       case 'perform': return (this.perf && this.perf.base) || 'stand';
+      case 'lie': return 'lie';
+      case 'sleep': return 'sleep';
       default: return 'stand';
     }
   }
@@ -87,12 +90,25 @@ class MateBrain {
   // ------------------------------------------------------------------ input dall'utente
   dragStart() {
     if (this.state === 'alarm') this._stopAlarm();
+    this._shake = null; this._shaken = false;
     this.surf = null; this.vel = { x: 0, y: 0 }; this.facing = 0;
     this._set('held');
     this._touch();
     if (this.random() < 0.5) this._say('held');
   }
-  dragMove(dx, dy) { if (this.state === 'held') { this.pos.x += dx; this.pos.y += dy; } }
+  dragMove(dx, dy) {
+    if (this.state !== 'held') return;
+    this.pos.x += dx; this.pos.y += dy;
+    // scossa: tanti cambi di direzione veloci in poco tempo → all'atterraggio le gira la testa
+    const sh = this._shake || (this._shake = { dir: 0, flips: [], t: 0 });
+    if (Math.abs(dx) > 6) {
+      const d = Math.sign(dx);
+      if (sh.dir && d !== sh.dir) sh.flips.push(this.now);
+      sh.dir = d;
+      sh.flips = sh.flips.filter((t) => this.now - t < 1600);
+      if (sh.flips.length >= 5) this._shaken = true;
+    }
+  }
   dragEnd(vx = 0, vy = 0) {
     if (this.state !== 'held') return;
     const s = Math.hypot(vx, vy), k = s > MAX_THROW ? MAX_THROW / s : 1;
@@ -106,6 +122,8 @@ class MateBrain {
     this._touch();
     if (this.state === 'alarm') { this._stopAlarm(); this._say(null, 'Sveglia spenta! 👍'); return; }
     if (this.state === 'peek') { this._unpeek(); return; }
+    if (this.state === 'sleep') { this._wake('tap'); return; }
+    if (this.state === 'lie') { this._emit({ type: 'react', expr: 'happy' }); this._say('tap'); return; }
     const text = this.behavior.clockOnClick && this.random() < 0.6 ? L.timeLine(new Date(this.now || Date.now())) : null;
     if (this.state === 'sit') { this._emit({ type: 'react', expr: 'happy' }); this._say('tap', text); return; }
     if (this.state === 'walk') { this.facing = 0; this._set('stand'); }
@@ -114,6 +132,8 @@ class MateBrain {
 
   pat() {
     this._touch();
+    if (this.state === 'sleep') { this._emit({ type: 'react', expr: 'happy' }); this._say(null, 'Mmh… 💕'); return; }
+    if (this.state === 'lie') { this._emit({ type: 'react', expr: 'happy' }); this._say('pat'); return; }
     if (this.state === 'stand' || this.state === 'walk') { this.facing = 0; this._set('stand'); this._emit({ type: 'gesture', clip: 'pat' }); this._say('pat'); }
     else if (this.state === 'sit') { this._emit({ type: 'react', expr: 'happy' }); this._say('pat'); }
   }
@@ -122,6 +142,7 @@ class MateBrain {
   alarm(label) {
     this._pendingAlarm = { label: label || '' };
     if (this.state === 'peek') this._unpeek();
+    if (this.state === 'sleep' || this.state === 'lie') { this.pos.y = this.surf ? this.surf.y : this.pos.y; this._set('stand'); }
     if (this.state === 'stand' || this.state === 'sit' || this.state === 'walk' || this.state === 'perform') this._startAlarm();
   }
   dismissAlarm() { this._pendingAlarm = null; if (this.state === 'alarm') this._stopAlarm(); }
@@ -159,11 +180,41 @@ class MateBrain {
     return true;
   }
 
+  /**
+   * Una finestra appena aperta: ci salta sopra e si siede sul bordo (se è libera e c'è posto).
+   * @returns {boolean} true se è partita
+   */
+  goToWindow(winId, world = this.world) {
+    const b = this.behavior;
+    if (!b.followNewWindows || !b.sitOnWindows || !world) return false;
+    if (!['stand', 'sit', 'walk', 'peek', 'perform', 'lie'].includes(this.state)) return false; // in braccio, in volo, sveglia, dorme: no
+    if (this.surf && this.surf.winId === winId) return false;
+    const m = this.metrics, margin = m.width * 0.6;
+    let best = null;
+    for (const o of world.surfaces) {
+      if (o.winId !== winId || o.x2 - o.x1 < margin * 2 + 10 || o.room < m.sitHeight * 0.9) continue;
+      // il punto del bordo più vicino a lei, un po' verso il centro della finestra
+      const x = clamp(this.pos.x + (((o.x1 + o.x2) / 2 - this.pos.x) * 0.35), o.x1 + margin, o.x2 - margin);
+      const d = Math.abs(x - this.pos.x) + Math.abs(o.y - this.pos.y);
+      if (!best || d < best.d) best = { x, y: o.y, surf: o, d };
+    }
+    if (!best) return false;
+    if (this.state === 'sit' && this.surf) this.pos.y = this.surf.y;
+    this.perf = null; this.peek = null;
+    this._touch();
+    this._jumpTo(best, 'sit');
+    if (this.random() < 0.7) this._say('newWindow');
+    return true;
+  }
+
   /** Comandi del menu. */
   command(c) {
     this._touch();
     if (c === 'sit' && (this.state === 'stand' || this.state === 'walk') && this.surf) this._sit(60 + this.random() * 60);
     else if (c === 'stand' && this.state === 'sit') { if (this.canStand()) this._standUp(); else this._leaveSeat(); }
+    else if (c === 'lie' && ['stand', 'walk', 'sit'].includes(this.state) && this.surf) { this.pos.y = this.surf.y; this._lieDown(60 + this.random() * 60, false); }
+    else if (c === 'sleep' && ['stand', 'walk', 'sit', 'lie'].includes(this.state) && this.surf) { this.pos.y = this.surf.y; this._lieDown(240, true); }
+    else if (c === 'wake' && (this.state === 'sleep' || this.state === 'lie')) this._wake('tap');
     else if (c === 'tuck') this._wantTuck = true;
     else if (c === 'untuck' && this.state === 'peek') this._unpeek();
   }
@@ -193,6 +244,7 @@ class MateBrain {
       case 'peek': this._peekStep(dt, world); break;
       case 'perform': if (this._ride(world) && this.t >= this.perf.duration) { this.facing = 0; this.perf = null; this._set('stand'); } break;
       case 'alarm': if (this._ride(world)) this._alarmStep(dt); break;
+      case 'lie': case 'sleep': if (this._ride(world)) this._lieStep(dt, world); break;
     }
     if (this._pendingAlarm && (this.state === 'stand' || this.state === 'sit')) this._startAlarm();
   }
@@ -263,6 +315,13 @@ class MateBrain {
     const s = this.surf;
     if (!s) { this._set('fall'); return; }
     if (s.kind === 'window' && !this.behavior.sitOnWindows) { this._jumpTo(this._floorBelow(this.world), 'stand'); return; }
+    // scossa forte (o lancio violento) e c'è posto: prima le gira la testa
+    if ((this._shaken || this._landSpeed > 2300) && this.canStand(s)) {
+      this._shaken = false;
+      this._set('stand');
+      this.perform({ gesture: 'dizzy', duration: 3.8, say: L.pick('dizzy', this.random) });
+      return;
+    }
     // lasciata dall'utente, arrivata con un salto "per sedersi", o senza posto per stare in piedi: si siede sul bordo
     if (dropped || then === 'sit' || !this.canStand(s) || (s.kind === 'window' && this.random() < 0.65)) { this._sit(dropped ? 60 + this.random() * 90 : 25 + this.random() * 60); return; }
     this._set('stand');
@@ -321,6 +380,8 @@ class MateBrain {
         return;
       }
     }
+    // utente lontano dal PC (cursore fermo da minuti): si sdraia e si addormenta
+    if (b.sleepWhenAway && c && c.idle > b.sleepMinutes * 60 && this._canLieHere()) { this._lieDown(600, true); return; }
     // si ritira al bordo dello schermo dopo un po' che non la usi
     if ((this._wantTuck || (b.tuckAway && this.now - this.lastInteraction > b.tuckMinutes * 60000)) && this._tuck(world)) return;
 
@@ -337,8 +398,12 @@ class MateBrain {
     if (r < 0.36) {
       const margin = this.metrics.width * 0.6;
       if (s.x2 - s.x1 > margin * 2 + 40) this._walkTo(s.x1 + margin + this.random() * (s.x2 - s.x1 - 2 * margin));
-    } else if (r < 0.58) {
+    } else if (r < 0.5) {
       this._sit(30 + this.random() * 70);
+    } else if (r < 0.58 && this._canLieHere()) {
+      this._lieDown(25 + this.random() * 50, false); // si sdraia un po' a guardarsi intorno
+    } else if (r < 0.62) {
+      this.perform({ gesture: 'stretch', duration: 3.6, say: this.random() < 0.4 ? 'Fuaah~ 🥱' : null });
     } else if (r < 0.7 && this._dances().length) {
       // ogni tanto balla da sola (tutti i balli della libreria)
       const d = this._dances(), c = d[Math.floor(this.random() * d.length) % d.length];
@@ -347,6 +412,44 @@ class MateBrain {
       const target = this._pickJump(world);
       if (target) this._jumpTo(target, this.random() < 0.7 ? 'sit' : 'stand');
     }
+  }
+
+  /** C'è abbastanza bordo per sdraiarsi (la figura sdraiata è lunga circa quanto è alta)? */
+  _canLieHere() {
+    const s = this.surf, L2 = this.metrics.height * 0.52;
+    return !!s && this.pos.x - L2 >= s.x1 - 4 && this.pos.x + L2 <= s.x2 + 4;
+  }
+
+  _lieDown(seconds, sleep) {
+    this.facing = 0;
+    this._set(sleep ? 'sleep' : 'lie');
+    this.lieFor = seconds;
+    this._zzz = 2;
+    if (!sleep && this.random() < 0.3) this._say(null, 'Mi sdraio un attimo… ☁️');
+  }
+
+  _wake(why) {
+    const was = this.state;
+    this._set('stand');
+    this._next = 6 + this.random() * 6;
+    this._touch();
+    if (was === 'sleep') { this._emit({ type: 'gesture', clip: 'stretch' }); this._say(null, why === 'back' ? L.pick('back', this.random) : L.pick('wake', this.random)); this._set('perform'); this.perf = { duration: 3.6 }; }
+  }
+
+  _lieStep(dt, world) {
+    this.pos.y = damp(this.pos.y, this.surf.y, 12, dt);
+    const c = world.cursor, b = this.behavior;
+    if (this.state === 'sleep') {
+      if ((this._zzz -= dt) <= 0) { this._zzz = 7 + this.random() * 4; this._emit({ type: 'say', text: '💤' }); }
+      // l'utente torna (il cursore si muove di nuovo): si sveglia, si stiracchia e saluta
+      if (c && c.idle < 0.4 && this.t > 2) { this._wake('back'); return; }
+      // dorme da tanto senza che nessuno la cerchi: va a ritirarsi al bordo
+      if (b.tuckAway && this.now - this.lastInteraction > b.tuckMinutes * 60000 && this.t > this.lieFor) { this._set('stand'); this._wantTuck = true; return; }
+    } else if (this.t > this.lieFor) {
+      if (b.sleepWhenAway && c && c.idle > 60 && this.random() < 0.5) { this._set('sleep'); this.lieFor = 600; return; }
+      this._set('stand'); this._next = 4 + this.random() * 6;
+    }
+    if (!this._canLieHere()) { this._set('stand'); }
   }
 
   _dances() { return this.clips.filter((c) => c.loop && /^dance/.test(c.id)); }
