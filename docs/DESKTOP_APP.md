@@ -1,6 +1,6 @@
 # App desktop (Electron) — vita sul desktop
 
-Versione dell'app: **1.3.0** (`desktop/package.json`). Installer Windows costruito e provato da GitHub Actions
+Versione dell'app: **1.3.1** (`desktop/package.json`). Installer Windows costruito e provato da GitHub Actions
 (`.github/workflows/installer.yml`) e pubblicato nelle Releases a ogni tag `v*`.
 
 ## Cosa fa (funzioni in stile Desktop Mate)
