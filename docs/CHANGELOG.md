@@ -6,6 +6,10 @@ Il lavoro in corso tra una versione e l'altra è descritto in `PROJECT_STATUS.md
 ## In sviluppo – verso la 1.0 Premium
 - Prossima milestone: M2 (character engine). Vedi `PROJECT_STATUS.md`.
 
+## App desktop 1.3.1 – 30 nov 2026
+- «Sdraiati» e «Fai un pisolino» funzionano anche mentre fa un gesto o balla (la build 1.3.0 non è stata pubblicata:
+  la prova su Windows aveva trovato questo difetto).
+
 ## App desktop 1.3.0 – 30 nov 2026
 - **Sdraiata e pisolino**: si sdraia sul fianco lungo il bordo; quando non ci sei si addormenta (💤), al tuo ritorno si
   sveglia, si stiracchia e ti saluta. **Capogiro** se la scuoti trascinandola; **stiracchiata** con sbadiglio.
