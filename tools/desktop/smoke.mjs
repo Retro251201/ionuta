@@ -114,6 +114,17 @@ try {
       check('app (Windows): finestra ridotta a icona → cade sul pavimento', !!d);
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => /stage\.html/.test(w.webContents.getURL())).restore());
     }
+    // una finestra nuova: il personaggio ci salta sopra e si siede sul bordo
+    await sleep(2500);
+    const nh = await app.evaluate(({ BrowserWindow }) => {
+      const w = new BrowserWindow({ x: 300, y: 430, width: 520, height: 260, title: 'Finestra nuova di prova', show: true, backgroundColor: '#ffffff' });
+      w.loadURL('data:text/html,<title>Finestra nuova di prova</title><h1>prova</h1>');
+      globalThis.__newTestWin = w;
+      return globalThis.__dcTest.hwnd ? globalThis.__dcTest.hwnd(w) : '';
+    });
+    d = await until(async () => { const x = await diag(); const a = x.mates[0]; return x.lastNewWindow && x.lastNewWindow.id === nh && a.surf && a.surf.winId === nh && a.state === 'sit' ? x : null; }, 15000);
+    check('app (Windows): apro una finestra nuova → ci salta sopra e si siede', !!d, d ? `y=${Math.round(d.mates[0].pos.y)}` : JSON.stringify({ nh, last: (await diag()).lastNewWindow, surf: (await diag()).mates[0].surf, state: (await diag()).mates[0].state }));
+    await app.evaluate(() => { globalThis.__newTestWin.destroy(); });
   }
 
   // la scelta fatta nello Studio si applica subito al personaggio sul desktop

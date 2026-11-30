@@ -346,3 +346,50 @@ test('coppie: vicine sullo stesso bordo e libere; azione speciale per le coppie 
   assert.equal(a.brain.posture, 'dance_club');
   assert.equal(a.brain.facing, 0.7);
 });
+
+// ------------------------------------------------------------------ finestre appena aperte
+const { NewWindowWatcher } = require('../../desktop/lib/new-windows.js');
+
+test('finestre nuove: ignorate quelle già aperte all\'avvio, riconosciute quando sono ferme, una sola volta', () => {
+  const nw = new NewWindowWatcher({ settle: 700 });
+  const A = { id: 'A', x: 0, y: 300, w: 500, h: 300 }, B = { id: 'B', x: 600, y: 400, w: 500, h: 300 };
+  assert.deepEqual(nw.update([A], 0), [], 'il primo elenco non conta');
+  assert.deepEqual(nw.update([A, B], 150), []);
+  assert.deepEqual(nw.update([A, { ...B, x: 620 }], 500), [], 'si sta ancora spostando (animazione di apertura)');
+  assert.deepEqual(nw.update([A, { ...B, x: 620 }], 1000), []);
+  assert.deepEqual(nw.update([A, { ...B, x: 620 }], 1250), ['B']);
+  assert.deepEqual(nw.update([A, { ...B, x: 620 }], 3000), [], 'una sola volta');
+  // ridotta a icona e poi ripristinata: conta di nuovo come aperta
+  nw.update([A], 3200);
+  nw.update([A, B], 3400);
+  assert.deepEqual(nw.update([A, B], 4200), ['B']);
+  // aperta e chiusa subito: niente
+  nw.update([A, B, { id: 'C', x: 0, y: 500, w: 300, h: 200 }], 5000);
+  assert.deepEqual(nw.update([A, B], 6000), []);
+});
+
+test('finestra appena aperta: ci salta sopra e si siede sul bordo (se è libera e c\'è posto)', () => {
+  const b = new MateBrain({ random: rng(40), metrics: { ...METRICS, sitHeight: 150 }, behavior: quiet({ followNewWindows: true }) });
+  const w = makeWorld();
+  b.place(300, 1000); run(b, w, 1.5);
+  assert.equal(b.surf.kind, 'floor');
+  w.set([{ id: 'N', x: 1000, y: 500, w: 600, h: 400 }]);
+  assert.equal(b.goToWindow('N', w), true);
+  assert.equal(b.posture, 'crouch', 'si prepara al salto');
+  run(b, w, 3);
+  assert.equal(b.surf.winId, 'N');
+  assert.equal(b.state, 'sit');
+  assert.ok(b.pos.x > 1000 && b.pos.x < 1600);
+  // già sopra: non riparte; presa in braccio: non va; opzione spenta: non va
+  assert.equal(b.goToWindow('N', w), false);
+  w.set([{ id: 'N', x: 1000, y: 500, w: 600, h: 400 }, { id: 'M', x: 100, y: 600, w: 500, h: 300 }]);
+  b.dragStart();
+  assert.equal(b.goToWindow('M', w), false);
+  b.dragEnd(0, 0); run(b, w, 3);
+  b.setBehavior({ followNewWindows: false });
+  assert.equal(b.goToWindow('M', w), false);
+  // finestra senza posto sopra (massimizzata): non va
+  b.setBehavior({ followNewWindows: true });
+  w.set([{ id: 'MAX', x: 0, y: 0, w: 1920, h: 1040 }]);
+  assert.equal(b.goToWindow('MAX', w), false);
+});

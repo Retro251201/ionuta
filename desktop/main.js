@@ -23,6 +23,7 @@ const AL = require('./lib/alarms');
 const PAIRS = require('./lib/pairs');
 const L = require('./lib/lines');
 const { createWindowLister, hwndOf } = require('./lib/winenum');
+const { NewWindowWatcher } = require('./lib/new-windows');
 
 // in sviluppo: ../extension; nell'app pacchettizzata: ./extension (copiata dallo script di build)
 const ROOT = fs.existsSync(path.join(__dirname, 'extension')) ? path.join(__dirname, 'extension') : path.join(__dirname, '..', 'extension');
@@ -100,11 +101,25 @@ function updateSurfaces() {
   for (const m of mates.values()) headroom = Math.max(headroom, m.brain.metrics.sitHeight * 0.9);
   world.surfaces = geo.computeSurfaces(world.list, world.displays, { headroom });
 }
+const newWindows = new NewWindowWatcher();
 function setWindowList(raw) {
   world.list = settings.behavior.sitOnWindows ? raw.map(toDip) : [];
   world.windows = new Map(world.list.map((w) => [w.id, w]));
   updateSurfaces();
+  // finestra appena aperta: il personaggio libero più vicino ci salta sopra e si siede sul bordo
+  const fresh = newWindows.update(world.list, Date.now());
+  if (hidden || !settings.behavior.followNewWindows) return;
+  for (const id of fresh) goToNewWindow(id);
 }
+function goToNewWindow(id) {
+  const w = world.windows.get(id);
+  if (!w) return false;
+  const cx = w.x + w.w / 2;
+  const order = [...mates.values()].filter((m) => m.placed).sort((a, b) => Math.abs(a.brain.pos.x - cx) - Math.abs(b.brain.pos.x - cx));
+  for (const m of order) if (m.brain.goToWindow(id, world)) { lastNewWindow = { id, mate: m.cfg.id, at: Date.now() }; return true; }
+  return false;
+}
+let lastNewWindow = null;
 
 // elenco delle finestre di Windows in un thread separato (fallback: nello stesso thread)
 let lister = null, listWorker = null, listPending = false, listSeq = 0, listerOk = false;
@@ -511,13 +526,14 @@ ipcMain.handle('dc:alarm:dismiss', () => { dismissAlarm(); return true; });
 
 // diagnostica per le prove automatiche (tools/desktop/smoke.mjs)
 globalThis.__dcDiag = () => ({
-  lister: listerOk, worker: !!listWorker, listMs: world.listMs, windows: world.list.length, surfaces: world.surfaces.map((s) => ({ kind: s.kind, winId: s.winId, x1: s.x1, x2: s.x2, y: s.y, room: s.room })),
+  lister: listerOk, worker: !!listWorker, lastNewWindow, listMs: world.listMs, windows: world.list.length, surfaces: world.surfaces.map((s) => ({ kind: s.kind, winId: s.winId, x1: s.x1, x2: s.x2, y: s.y, room: s.room })),
   ringing: !!ringing, hidden,
   overlays: [...overlays.values()].map((o) => ({ display: o.display.id, ready: o.ready, members: [...o.members.keys()], bounds: o.win && o.win.getBounds(), hwnd: o.hwnd })),
   mates: [...mates.values()].map((m) => ({ id: m.cfg.id, model: m.model, cfg: m.cfg, placed: m.placed, state: m.brain.state, posture: m.brain.posture, facing: m.brain.facing, pos: m.brain.pos, surf: m.brain.surf && { kind: m.brain.surf.kind, winId: m.brain.surf.winId, y: m.brain.surf.y, room: m.brain.surf.room }, metrics: m.brain.metrics, rect: m.rect(), anchors: m.anchors, clips: (m.clips || []).length }))
 });
 globalThis.__dcTest = {
   drop: (id, x, y) => { const m = mates.get(id); if (m) m.brain.place(x, y); },
+  hwnd: (win) => hwndOf(win),
   release: (id, x, y) => { const m = mates.get(id); if (m) { m.brain.place(x, y); m.brain.dragStart(); m.brain.dragEnd(0, 0); } },
   fireAlarm, dismissAlarm, applySettingsPatch, addMate, removeMate, openSettings, openStudio,
   studioHwnd: () => (studio ? hwndOf(studio) : ''),

@@ -6,6 +6,10 @@ Il lavoro in corso tra una versione e l'altra è descritto in `PROJECT_STATUS.md
 ## In sviluppo – verso la 1.0 Premium
 - Prossima milestone: M2 (character engine). Vedi `PROJECT_STATUS.md`.
 
+## App desktop 1.3.0 – 30 nov 2026
+- **Va sulle finestre che apri**: quando apri una finestra nuova (o ne ripristini una ridotta a icona) il personaggio
+  libero più vicino ci salta sopra e si siede sul bordo. Opzione in Impostazioni → Comportamento (attiva di serie).
+
 ## App desktop 1.2.0 – 30 nov 2026 (movimento fluido e seduta sulle finestre)
 - **Movimento fluido**: un livello trasparente per schermo; i personaggi si muovono dentro il livello con transform CSS
   interpolati a ogni fotogramma (prima si spostava una finestra 60 volte al secondo). Trascinamento applicato subito.

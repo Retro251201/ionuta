@@ -15,7 +15,7 @@ const PREP = 0.22, LAND = 0.28;
 const ALARM_TIMEOUT = 120;   // s: la sveglia smette da sola
 
 const DEFAULT_BEHAVIOR = {
-  sitOnWindows: true, wander: true, chaseCursor: true, tuckAway: true, tuckMinutes: 10,
+  sitOnWindows: true, followNewWindows: true, wander: true, chaseCursor: true, tuckAway: true, tuckMinutes: 10,
   clockOnClick: true, hourly: true, pairs: true, alarmSound: true
 };
 
@@ -156,6 +156,33 @@ class MateBrain {
     this._set('perform');
     if (p.gesture) this._emit({ type: 'gesture', clip: p.gesture });
     if (p.say) this._say(null, p.say);
+    return true;
+  }
+
+  /**
+   * Una finestra appena aperta: ci salta sopra e si siede sul bordo (se è libera e c'è posto).
+   * @returns {boolean} true se è partita
+   */
+  goToWindow(winId, world = this.world) {
+    const b = this.behavior;
+    if (!b.followNewWindows || !b.sitOnWindows || !world) return false;
+    if (!['stand', 'sit', 'walk', 'peek', 'perform'].includes(this.state)) return false; // in braccio, in volo, sveglia: no
+    if (this.surf && this.surf.winId === winId) return false;
+    const m = this.metrics, margin = m.width * 0.6;
+    let best = null;
+    for (const o of world.surfaces) {
+      if (o.winId !== winId || o.x2 - o.x1 < margin * 2 + 10 || o.room < m.sitHeight * 0.9) continue;
+      // il punto del bordo più vicino a lei, un po' verso il centro della finestra
+      const x = clamp(this.pos.x + (((o.x1 + o.x2) / 2 - this.pos.x) * 0.35), o.x1 + margin, o.x2 - margin);
+      const d = Math.abs(x - this.pos.x) + Math.abs(o.y - this.pos.y);
+      if (!best || d < best.d) best = { x, y: o.y, surf: o, d };
+    }
+    if (!best) return false;
+    if (this.state === 'sit' && this.surf) this.pos.y = this.surf.y;
+    this.perf = null; this.peek = null;
+    this._touch();
+    this._jumpTo(best, 'sit');
+    if (this.random() < 0.7) this._say('newWindow');
     return true;
   }
 

@@ -11,6 +11,7 @@ const LINES = {
   reach: ['Preso! …quasi.', 'Ce l\'ho quasi!', 'Hop!', 'Ancora un po\'!'],
   sit: ['Mi siedo un attimo qui.', 'Che bella vista da quassù!', 'Comoda questa finestra ☺️', 'Ti guardo lavorare~'],
   wake: ['Eccomi! 👋', 'Mi hai trovata!', 'Sono tornata!'],
+  newWindow: ['Oh, una finestra nuova! ✨', 'Arrivo! 🏃‍♀️', 'Mi siedo qui sopra!', 'Vediamo cosa apri~'],
   tuck: ['Mi metto qui in un angolino…', 'Ti aspetto qui di lato 💤']
 };
 
