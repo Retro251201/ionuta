@@ -324,6 +324,65 @@ function alarmPose(t) {
   return p;
 }
 
+const LIE_PERIOD = 6;
+/**
+ * Sdraiata sul fianco lungo il bordo (testa verso la sua destra, cioè a sinistra sullo schermo), di fronte a chi
+ * guarda: il braccio di sotto fa da cuscino, l'altro poggia sul fianco, ginocchia un po' piegate e il piede di sopra
+ * che dondola piano. `sleep`: stessa posa, respiro più lento e profondo, testa abbandonata sul braccio.
+ */
+function liePose(t, { sleep = false } = {}) {
+  const w = TAU / LIE_PERIOD;
+  const p = copyPose(STAND);
+  // tutto il corpo ruota attorno al bacino: busto verso −X canonico, gambe verso +X; il bacino scende quasi a terra
+  p.hips = [0, 0, 90];
+  p.hipsOffset = [-0.03, -0.71, 0];
+  Object.assign(p, {
+    spine: [2, 0, -4], chest: [2, 0, -3], upperChest: [0, 0, 0], neck: [0, 0, -6], head: [4, sleep ? -8 : 6, sleep ? -14 : -8],
+    // braccio di sotto (destro) piegato sotto la testa come un cuscino
+    rightShoulder: [0, 0, -6], rightUpperArm: [-20, 30, -70], rightLowerArm: [0, 120, 0], rightHand: [0, 10, 10],
+    // braccio di sopra (sinistro) lungo il corpo, la mano sul fianco
+    leftShoulder: [0, 0, -2], leftUpperArm: [10, -18, -78], leftLowerArm: [0, -22, 0], leftHand: [0, -6, -4],
+    // gambe raccolte: quella di sopra più avanti
+    leftUpperLeg: [-38, -4, -4], leftLowerLeg: [62, 0, 0], leftFoot: [18, 0, 0],
+    rightUpperLeg: [-22, 4, 4], rightLowerLeg: [48, 0, 0], rightFoot: [16, 0, 0]
+  });
+  Object.assign(p, Object.fromEntries(Object.entries(fingers(sleep ? 30 : 18, 3)).flatMap(([k, v]) => [['left' + k, v.slice()], ['right' + k, [v[0], -v[1], -v[2]]]])));
+  if (!sleep) {
+    // il piede di sopra dondola e la testa si muove appena (sveglia e rilassata)
+    add(p, 'leftLowerLeg', 14 * Math.sin(2 * w * t), 0, 0); add(p, 'leftFoot', 6 * Math.sin(2 * w * t + 0.7), 0, 0);
+    add(p, 'head', 1.5 * Math.sin(w * t), 4 * Math.sin(w * t + 1), 0);
+  }
+  breathe(p, t, sleep ? LIE_PERIOD : LIE_PERIOD / 2, sleep ? 1.6 : 0.9);
+  return p;
+}
+
+const STRETCH_LENGTH = 3.4;
+/** Stiracchiata con sbadiglio: braccia tese sopra la testa, busto all'indietro, sulle punte. */
+function stretchPose(t) {
+  const p = idlePose(t);
+  const e = smooth(0, 0.9, t) * (1 - smooth(STRETCH_LENGTH - 0.9, STRETCH_LENGTH, t));
+  const target = sym({ Shoulder: [0, 0, 12], UpperArm: [-60, -4, 78], LowerArm: [0, -6, 0], Hand: [0, 0, -12], ...fingers(-4, 10) });
+  p._blend = { weight: e, pose: target };
+  p.hipsOffset = [p.hipsOffset[0], p.hipsOffset[1] + 0.02 * e, p.hipsOffset[2]];
+  add(p, 'spine', -6 * e, 0, 0); add(p, 'chest', -5 * e, 0, 0); add(p, 'neck', -4 * e, 0, 0); add(p, 'head', -10 * e, 0, 3 * e);
+  add(p, 'leftFoot', 14 * e, 0, 0); add(p, 'rightFoot', 14 * e, 0, 0);
+  return p;
+}
+
+const DIZZY_LENGTH = 3.6;
+/** Capogiro dopo essere stata scossa: la testa gira in tondo, il corpo ondeggia, braccia un po' larghe. */
+function dizzyPose(t) {
+  const p = idlePose(t);
+  const e = smooth(0, 0.5, t) * (1 - smooth(DIZZY_LENGTH - 0.7, DIZZY_LENGTH, t));
+  const a = TAU * 0.9 * t;
+  const target = sym({ Shoulder: [0, 0, 3], UpperArm: [0, -12, -52], LowerArm: [0, -26, 0], ...fingers(6, 8) });
+  p._blend = { weight: e, pose: target };
+  add(p, 'head', 8 * Math.sin(a) * e, 12 * Math.cos(a) * e, 8 * Math.sin(a) * e); add(p, 'neck', 4 * Math.sin(a) * e, 5 * Math.cos(a) * e, 0);
+  add(p, 'spine', 2 * Math.sin(a + 1) * e, 0, 4 * Math.sin(a) * e); add(p, 'hips', 0, 0, 3 * Math.sin(a + 0.5) * e);
+  p.hipsOffset = [p.hipsOffset[0] + 0.015 * Math.sin(a + 0.5) * e, p.hipsOffset[1], p.hipsOffset[2]];
+  return p;
+}
+
 const env = (t, len, a = 0.35, b = 0.5) => smooth(0, a, t) * (1 - smooth(len - b, len, t));
 
 export const CLIPS = [
@@ -350,6 +409,14 @@ export const CLIPS = [
     expressions: (t) => ({ happy: 0.7 * env(t, REACH_LENGTH), aa: 0.25 * env(t, REACH_LENGTH) }) },
   { id: 'pat', name: 'Carezza', category: 'reazione', loop: false, duration: PAT_LENGTH, fps: 30, pose: patPose,
     expressions: (t) => ({ happy: env(t, PAT_LENGTH, 0.3, 0.5) }) },
+  { id: 'lie', name: 'Sdraiata', category: 'movimento', loop: true, duration: LIE_PERIOD, fps: 15, pose: (t) => liePose(t), maxHips: 0.9,
+    expressions: () => ({ relaxed: 0.55 }) },
+  { id: 'sleep', name: 'Dorme', category: 'movimento', loop: true, duration: LIE_PERIOD, fps: 15, pose: (t) => liePose(t, { sleep: true }), maxHips: 0.9,
+    expressions: () => ({ blink: 1, relaxed: 0.3 }) },
+  { id: 'stretch', name: 'Stiracchiata', category: 'reazione', loop: false, duration: STRETCH_LENGTH, fps: 30, pose: stretchPose,
+    expressions: (t) => { const e = env(t, STRETCH_LENGTH, 0.6, 0.8); const y = Math.max(0, Math.sin(Math.PI * Math.min(1, t / (STRETCH_LENGTH * 0.75)))); return { aa: 0.75 * y * e, blink: 0.85 * y * e }; } },
+  { id: 'dizzy', name: 'Capogiro', category: 'reazione', loop: false, duration: DIZZY_LENGTH, fps: 30, pose: dizzyPose,
+    expressions: (t) => ({ surprised: 0.4 * env(t, DIZZY_LENGTH), ou: 0.3 * env(t, DIZZY_LENGTH), blink: 0.35 * env(t, DIZZY_LENGTH) }) },
   { id: 'alarm', name: 'Sveglia!', category: 'reazione', loop: false, duration: ALARM_LENGTH, fps: 30, pose: alarmPose,
     expressions: (t) => ({ surprised: 0.5 * env(t, ALARM_LENGTH), aa: 0.6 * env(t, ALARM_LENGTH) }) }
 ];

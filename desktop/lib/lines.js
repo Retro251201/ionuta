@@ -10,7 +10,9 @@ const LINES = {
   chase: ['Ti prendo! 🐾', 'Aspetta, cursore!', 'Non scappare!'],
   reach: ['Preso! …quasi.', 'Ce l\'ho quasi!', 'Hop!', 'Ancora un po\'!'],
   sit: ['Mi siedo un attimo qui.', 'Che bella vista da quassù!', 'Comoda questa finestra ☺️', 'Ti guardo lavorare~'],
-  wake: ['Eccomi! 👋', 'Mi hai trovata!', 'Sono tornata!'],
+  wake: ['Eccomi! 👋', 'Mi hai trovata!', 'Sono tornata!', 'Mmh… cinque minuti ancora… 😪', 'Buongiorno! ☀️'],
+  back: ['Bentornato! 👋', 'Eccoti! Mi ero addormentata… 😊', 'Bentornato, ti aspettavo! 💕'],
+  dizzy: ['Mi gira la testa… @_@', 'Uuuh… tutto gira… 😵‍💫', 'Non scuotermi così! 😵'],
   newWindow: ['Oh, una finestra nuova! ✨', 'Arrivo! 🏃‍♀️', 'Mi siedo qui sopra!', 'Vediamo cosa apri~'],
   tuck: ['Mi metto qui in un angolino…', 'Ti aspetto qui di lato 💤']
 };

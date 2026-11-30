@@ -28,7 +28,7 @@ const { NewWindowWatcher } = require('./lib/new-windows');
 // in sviluppo: ../extension; nell'app pacchettizzata: ./extension (copiata dallo script di build)
 const ROOT = fs.existsSync(path.join(__dirname, 'extension')) ? path.join(__dirname, 'extension') : path.join(__dirname, '..', 'extension');
 const UI = path.join(__dirname, 'ui');
-const BASE_W = 340, BASE_H = 600;
+const BASE_W = 480, BASE_H = 600; // riquadro di un personaggio a grandezza 100 % (largo: ci sta anche sdraiata)
 const APP_ID = 'com.retro251201.desktopcompanion';
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
@@ -261,7 +261,7 @@ function syncMates() {
 // ------------------------------------------------------------------ ciclo del comportamento
 let lastTick = Date.now(), lastMinute = '', pairCheck = 0;
 const pairCooldown = new Map();
-const MOVING = new Set(['fall', 'jump', 'prep', 'land', 'walk', 'held', 'peek']);
+const MOVING = new Set(['fall', 'jump', 'prep', 'land', 'walk', 'held', 'peek']); // (sdraiata e addormentata: ciclo lento, risparmio)
 const MARGIN = 420; // un personaggio vicino al bordo di uno schermo viene già caricato anche nel livello accanto
 
 const sig = (m) => `${m.cfg.model || ''}|${m.cfg.scale}`;
@@ -300,10 +300,11 @@ function loop() {
       for (const m of mates.values()) {
         if (!m.placed) continue;
         m.brain.tick(dt, world);
-        for (const e of m.brain.drain()) sendEvent(m, e.type === 'alarm' ? { ...e, sound: settings.behavior.alarmSound } : e);
         if (MOVING.has(m.brain.state)) busy = true;
       }
+      // prima posizioni e posture, poi gesti e frasi: un gesto arriva quando il livello sa già che lei è in piedi
       sendFrames(now);
+      for (const m of mates.values()) for (const e of m.brain.drain()) sendEvent(m, e.type === 'alarm' ? { ...e, sound: settings.behavior.alarmSound } : e);
     }
     minuteChecks(new Date(now));
     if (!hidden && settings.behavior.pairs && mates.size > 1 && now - pairCheck > 12000) { pairCheck = now; checkPairs(now); }
@@ -448,6 +449,8 @@ function mateMenu(m) {
     { type: 'separator' },
     b.state === 'sit' ? { label: 'Alzati', click: () => b.command('stand') } : { label: 'Siediti qui', enabled: b.state === 'stand' || b.state === 'walk', click: () => b.command('sit') },
     { label: 'Balli e pose', enabled: anims.length > 0, submenu: anims.length ? anims : [{ label: '—', enabled: false }] },
+    b.state === 'sleep' || b.state === 'lie' ? { label: 'Svegliati', click: () => b.command('wake') } : { label: 'Sdraiati', enabled: ['stand', 'walk', 'sit'].includes(b.state), click: () => b.command('lie') },
+    { label: 'Fai un pisolino 💤', enabled: ['stand', 'walk', 'sit', 'lie'].includes(b.state), click: () => b.command('sleep') },
     b.state === 'peek' ? { label: 'Torna qui', click: () => b.command('untuck') } : { label: 'Riposa al bordo dello schermo', click: () => b.command('tuck') },
     { label: 'Dimmi l\'ora', click: () => sendEvent(m, { type: 'say', text: L.timeLine(new Date()) }) },
     { label: 'Grandezza', submenu: scaleMenu(m) },

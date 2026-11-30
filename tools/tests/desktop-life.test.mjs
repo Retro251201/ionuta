@@ -393,3 +393,56 @@ test('finestra appena aperta: ci salta sopra e si siede sul bordo (se è libera 
   w.set([{ id: 'MAX', x: 0, y: 0, w: 1920, h: 1040 }]);
   assert.equal(b.goToWindow('MAX', w), false);
 });
+
+// ------------------------------------------------------------------ sdraiata, pisolino, capogiro
+test('quando non ci sei si sdraia e si addormenta; quando torni si sveglia, si stiracchia e ti saluta', () => {
+  const b = new MateBrain({ random: rng(50), metrics: METRICS, behavior: quiet({ sleepWhenAway: true, sleepMinutes: 1 }) });
+  const cursor = { x: 1500, y: 200, idle: 0 };
+  const w = makeWorld([], cursor);
+  b.place(900, 1000); run(b, w, 1);
+  run(b, w, 70, 1 / 30, () => { cursor.idle += 1 / 30; });
+  assert.equal(b.state, 'sleep');
+  assert.equal(b.posture, 'sleep');
+  assert.ok(Math.abs(b.pos.y - 1040) < 1, 'sdraiata sul bordo');
+  b.drain();
+  run(b, w, 10, 1 / 30, () => { cursor.idle += 1 / 30; });
+  assert.ok(b.drain().some((e) => e.type === 'say' && e.text === '💤'), 'zzz');
+  cursor.idle = 0.1;
+  run(b, w, 0.2, 1 / 30, () => { cursor.idle = 0.1; });
+  const ev = b.drain();
+  assert.ok(ev.some((e) => e.type === 'gesture' && e.clip === 'stretch'), 'si stiracchia');
+  assert.ok(ev.some((e) => e.type === 'say' && /Bentornat|Eccoti/.test(e.text)), JSON.stringify(ev));
+  assert.equal(b.posture, 'stand');
+});
+
+test('sdraiata a comando solo dove il bordo è abbastanza lungo; un tocco la sveglia', () => {
+  const b = new MateBrain({ random: rng(51), metrics: METRICS, behavior: quiet() });
+  const w = makeWorld([{ id: 'S', x: 800, y: 600, w: 120, h: 300 }]); // bordo corto: 120 px < figura sdraiata (~300 px)
+  b.place(860, 300); run(b, w, 2);
+  assert.equal(b.surf.winId, 'S');
+  assert.equal(b._canLieHere(), false);
+  const w2 = makeWorld();
+  const c = new MateBrain({ random: rng(52), metrics: METRICS, behavior: quiet() });
+  c.place(900, 1000); run(c, w2, 1);
+  c.command('lie');
+  assert.equal(c.posture, 'lie');
+  c.command('sleep');
+  assert.equal(c.posture, 'sleep');
+  c.tap();
+  assert.ok(['stand', 'perform'].includes(c.state));
+  assert.ok(c.drain().some((e) => e.type === 'gesture' && e.clip === 'stretch'));
+});
+
+test('scossa mentre la trascini: atterrando le gira la testa', () => {
+  const b = new MateBrain({ random: rng(53), metrics: METRICS, behavior: quiet() });
+  const w = makeWorld();
+  b.place(900, 1000); run(b, w, 1);
+  b.dragStart();
+  for (let i = 0; i < 12; i++) { w.now += 60; b.now = w.now; b.dragMove(i % 2 ? 40 : -40, 0); }
+  b.dragEnd(0, 0);
+  b.drain();
+  run(b, w, 2);
+  const ev = b.drain();
+  assert.ok(ev.some((e) => e.type === 'gesture' && e.clip === 'dizzy'), JSON.stringify(ev));
+  assert.ok(ev.some((e) => e.type === 'say' && /gira|scuot/.test(e.text)));
+});

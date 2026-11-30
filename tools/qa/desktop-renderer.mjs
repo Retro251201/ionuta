@@ -47,7 +47,7 @@ try {
   await page.waitForFunction(() => window.__calls.some((c) => c.name === 'anchors' && c.a[0] === 'm1'), null, { timeout: 180000 });
   const an = (await calls('anchors')).filter((c) => c.a[0] === 'm1').pop();
   const a = an.a[1], info = an.a[2];
-  check('ancoraggi: piedi in basso, seduta sopra i piedi, testa in cima (riquadro 272×480)', a && a.feet.y > 380 && a.feet.y <= 480 && a.seat.y < a.feet.y - 80 && a.top < a.seat.y && a.top >= 0 && a.width > 25,
+  check('ancoraggi: piedi in basso, seduta sopra i piedi, testa in cima (riquadro 384×480)', a && a.feet.y > 380 && a.feet.y <= 480 && a.seat.y < a.feet.y - 80 && a.top < a.seat.y && a.top >= 0 && a.width > 25,
     a ? `piedi ${a.feet.x.toFixed(0)},${a.feet.y.toFixed(0)} · seduta ${a.seat.y.toFixed(0)} · testa ${a.top.toFixed(0)} · larghezza ${a.width.toFixed(0)}` : 'nessuno');
   const ids = info.clips.map((c) => c.id);
   check('libreria completa inviata: balli e pose VRMA, gesti e clip del desktop', ['dance_club', 'dance_bodyroll', 'vrma_greet', 'vrma_peace', 'vrma_model', 'wave', 'walk', 'sit', 'reach', 'pat', 'alarm'].every((id) => ids.includes(id)), `${ids.length} clip`);
@@ -79,8 +79,8 @@ try {
 
   // posture → clip di fondo, ombra solo con i piedi a terra
   const postures = {};
-  for (const p of ['walk', 'sit', 'fall', 'held', 'air', 'crouch', 'peek_l', 'peek_r', 'dance_club', 'stand']) { await frame([{ id: 'm1', ...pos, p, f: 0 }]); await step(45); postures[p] = await probe(); }
-  const expect = { walk: 'walk', sit: 'sit', fall: 'fall', held: 'held', air: 'air', crouch: 'crouch', peek_l: 'peek_l', peek_r: 'peek_r', dance_club: 'dance_club', stand: 'idle' };
+  for (const p of ['lie', 'sleep', 'walk', 'sit', 'fall', 'held', 'air', 'crouch', 'peek_l', 'peek_r', 'dance_club', 'stand']) { await frame([{ id: 'm1', ...pos, p, f: 0 }]); await step(45); postures[p] = await probe(); }
+  const expect = { lie: 'lie', sleep: 'sleep', walk: 'walk', sit: 'sit', fall: 'fall', held: 'held', air: 'air', crouch: 'crouch', peek_l: 'peek_l', peek_r: 'peek_r', dance_club: 'dance_club', stand: 'idle' };
   check('ogni postura attiva la sua clip di fondo (anche i balli)', Object.entries(expect).every(([p, c]) => postures[p].base === c), Object.entries(postures).map(([p, v]) => `${p}→${v.base}`).join(' '));
   check('ombra a terra solo quando poggia i piedi', postures.stand.shadow && postures.walk.shadow && !postures.sit.shadow && !postures.fall.shadow && !postures.held.shadow);
   const st0 = postures.stand, sit = postures.sit, cr = postures.crouch;
@@ -161,26 +161,26 @@ try {
 
   // foglio delle posture (da guardare)
   if (sheetOut) {
-    await page.setViewportSize({ width: 340, height: 600 });
+    await page.setViewportSize({ width: 480, height: 600 });
     await page.waitForTimeout(400);
     const fx = await page.evaluate(() => window.__dcOverlay.views.get('m1').anchors.feet);
     const at = { x: fx.x, y: fx.y };
     const tiles = [];
-    const shots = [['stand', 'In piedi'], ['walk', 'Cammina', 1], ['sit', 'Seduta sul bordo'], ['held', 'Presa in braccio'], ['fall', 'Cade'], ['air', 'Salta'], ['crouch', 'Atterra'], ['peek_l', 'Sbircia dal bordo'], ['g:reach', 'Gioca col cursore'], ['g:pat', 'Carezza'], ['g:alarm', 'Sveglia!'], ['dance_club', 'Balla']];
+    const shots = [['stand', 'In piedi'], ['walk', 'Cammina', 1], ['sit', 'Seduta sul bordo'], ['held', 'Presa in braccio'], ['fall', 'Cade'], ['air', 'Salta'], ['crouch', 'Atterra'], ['peek_l', 'Sbircia dal bordo'], ['g:reach', 'Gioca col cursore'], ['g:pat', 'Carezza'], ['g:alarm', 'Sveglia!'], ['dance_club', 'Balla'], ['lie', 'Sdraiata'], ['sleep', 'Dorme'], ['g:stretch', 'Stiracchiata'], ['g:dizzy', 'Capogiro']];
     for (const [p, label, f] of shots) {
       if (p.startsWith('g:')) { await frame([{ id: 'm1', ...at, p: 'stand', f: 0 }]); await step(40); await send({ type: 'mate', id: 'm1', msg: { type: 'gesture', clip: p.slice(2) } }); await step(p === 'g:alarm' ? 40 : 36); }
       else { await frame([{ id: 'm1', ...at, p, f: f || 0 }]); await step(70); }
       await page.waitForTimeout(120);
       await page.evaluate(() => { for (const b of document.querySelectorAll('.bubble')) b.classList.remove('show'); });
       const buf = await page.screenshot({ omitBackground: true });
-      const lab = Buffer.from(`<svg width="340" height="40"><text x="170" y="27" font-family="sans-serif" font-size="19" fill="#eceaf6" text-anchor="middle">${label}</text></svg>`);
-      tiles.push(await sharp({ create: { width: 340, height: 640, channels: 4, background: '#1a1730' } }).composite([{ input: buf, top: 0, left: 0 }, { input: lab, top: 600, left: 0 }]).png().toBuffer());
+      const lab = Buffer.from(`<svg width="480" height="40"><text x="240" y="27" font-family="sans-serif" font-size="19" fill="#eceaf6" text-anchor="middle">${label}</text></svg>`);
+      tiles.push(await sharp({ create: { width: 480, height: 640, channels: 4, background: '#1a1730' } }).composite([{ input: buf, top: 0, left: 0 }, { input: lab, top: 600, left: 0 }]).png().toBuffer());
     }
-    const cols = 6, rows = Math.ceil(tiles.length / cols);
+    const cols = 8, rows = Math.ceil(tiles.length / cols);
     fs.mkdirSync(path.dirname(path.resolve(ROOT, sheetOut)), { recursive: true });
-    const full = await sharp({ create: { width: cols * 340, height: rows * 640, channels: 4, background: '#1a1730' } })
-      .composite(tiles.map((t, i) => ({ input: t, left: (i % cols) * 340, top: Math.floor(i / cols) * 640 }))).png().toBuffer();
-    await sharp(full).resize(Math.round(cols * 340 * 0.6)).jpeg({ quality: 82 }).toFile(path.resolve(ROOT, sheetOut));
+    const full = await sharp({ create: { width: cols * 480, height: rows * 640, channels: 4, background: '#1a1730' } })
+      .composite(tiles.map((t, i) => ({ input: t, left: (i % cols) * 480, top: Math.floor(i / cols) * 640 }))).png().toBuffer();
+    await sharp(full).resize(Math.round(cols * 480 * 0.4)).jpeg({ quality: 82 }).toFile(path.resolve(ROOT, sheetOut));
     console.log('  foglio delle posture:', sheetOut);
   }
   check('nessun errore JS', errors.length === 0, errors.slice(0, 3).join(' | '));

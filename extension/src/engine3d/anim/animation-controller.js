@@ -72,7 +72,10 @@ export class AnimationController extends Emitter {
       tracks.push(new THREE.QuaternionKeyframeTrack(node.name + '.quaternion', baked.times, v));
     }
     const hp = new Float32Array(baked.hips.length), r = this._hipsRest;
-    for (let i = 0; i < hp.length; i += 3) { hp[i] = r.x + baked.hips[i] * k; hp[i + 1] = r.y + baked.hips[i + 1]; hp[i + 2] = r.z + baked.hips[i + 2] * k; }
+    // spostamenti grandi del bacino (sdraiata, accovacciata) in proporzione all'altezza del bacino di questo modello
+    // (le clip sono scritte per un bacino a 0,94 m): così nessun personaggio galleggia o sprofonda
+    const sy = def.maxHips && r.y > 0.3 ? r.y / 0.94 : 1;
+    for (let i = 0; i < hp.length; i += 3) { hp[i] = r.x + baked.hips[i] * k * sy; hp[i + 1] = r.y + baked.hips[i + 1] * sy; hp[i + 2] = r.z + baked.hips[i + 2] * k * sy; }
     tracks.push(new THREE.VectorKeyframeTrack(hum.getNormalizedBoneNode('hips').name + '.position', baked.times, hp));
     const clip = new THREE.AnimationClip(id, baked.duration, tracks);
     a = this.mixer.clipAction(clip);
@@ -146,10 +149,12 @@ export class AnimationController extends Emitter {
     const fromClip = g && g.def.expressions ? g.def.expressions(g.time) : !g && b && b.def.expressions ? b.def.expressions(b.time) : null;
     for (const e of this._expr.values()) e.clip = 0;
     if (fromClip) for (const [name, v] of Object.entries(fromClip)) this._slot(name).clip = v;
-    for (const [name, e] of this._expr) { e.value = damp(e.value, Math.max(e.user, e.clip), 14, dt); em.setValue(name, e.value < 0.002 ? 0 : e.value); }
-    // "happy" chiude già gli occhi: il battito non deve sommarsi (le palpebre andrebbero oltre la chiusura)
-    const happy = this._expr.get('happy');
-    if (this.blinkEnabled) em.setValue('blink', this._blinkStep(dt) * (1 - (happy ? happy.value : 0)));
+    for (const [name, e] of this._expr) { e.value = damp(e.value, Math.max(e.user, e.clip), 14, dt); if (name !== 'blink') em.setValue(name, e.value < 0.002 ? 0 : e.value); }
+    // "happy" chiude già gli occhi: il battito non deve sommarsi (le palpebre andrebbero oltre la chiusura);
+    // una clip può tenere gli occhi chiusi (dorme, sbadiglia): vale il più chiuso dei due
+    const happy = this._expr.get('happy'), shut = this._expr.get('blink');
+    const blink = this.blinkEnabled ? this._blinkStep(dt) * (1 - (happy ? happy.value : 0)) : 0;
+    em.setValue('blink', Math.max(blink, shut ? shut.value : 0));
   }
 
   _blinkStep(dt) {

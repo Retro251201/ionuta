@@ -87,6 +87,12 @@ try {
   const ok = await app.evaluate(() => globalThis.__dcTest.perform('m1', { base: 'dance_club', duration: 3 }));
   const danced = ok && await ov.waitForFunction(() => window.__dcOverlay.views.get('m1').engine.anim.base === 'dance_club', null, { timeout: 8000 }).then(() => true, () => false);
   check('app: balla (balli della libreria)', danced);
+  await sleep(3500);
+  await app.evaluate(() => globalThis.__dcTest.command('m1', 'sleep'));
+  const slept = await ov.waitForFunction(() => { const v = window.__dcOverlay.views.get('m1'); return v.posture === 'sleep' && v.engine.anim.base === 'sleep'; }, null, { timeout: 8000 }).then(() => true, () => false);
+  await app.evaluate(() => globalThis.__dcTest.command('m1', 'wake'));
+  const woke = await ov.waitForFunction(() => window.__dcOverlay.views.get('m1').engine.anim.current === 'stretch', null, { timeout: 8000 }).then(() => true, () => false);
+  check('app: si sdraia e dorme, svegliata si stiracchia', slept && woke);
 
   // Studio: si apre alla prima esecuzione; il cambio modello salvato arriva al personaggio sul desktop
   const studio = await findWin(/stage\.html/, 120000);
