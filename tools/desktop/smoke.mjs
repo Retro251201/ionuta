@@ -88,7 +88,8 @@ try {
   const danced = ok && await ov.waitForFunction(() => window.__dcOverlay.views.get('m1').engine.anim.base === 'dance_club', null, { timeout: 8000 }).then(() => true, () => false);
   check('app: balla (balli della libreria)', danced);
   await sleep(3500);
-  await app.evaluate(() => globalThis.__dcTest.command('m1', 'sleep'));
+  // il comando vale quando è ferma su un bordo (non in volo o in caduta): si ripete finché non lo accetta
+  await until(async () => { await app.evaluate(() => globalThis.__dcTest.command('m1', 'sleep')); return (await diag()).mates[0].state === 'sleep'; }, 15000, 500);
   const slept = await ov.waitForFunction(() => { const v = window.__dcOverlay.views.get('m1'); return v.posture === 'sleep' && v.engine.anim.base === 'sleep'; }, null, { timeout: 8000 }).then(() => true, () => false);
   await app.evaluate(() => globalThis.__dcTest.command('m1', 'wake'));
   const woke = await ov.waitForFunction(() => window.__dcOverlay.views.get('m1').engine.anim.current === 'stretch', null, { timeout: 8000 }).then(() => true, () => false);

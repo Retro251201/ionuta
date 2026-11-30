@@ -212,8 +212,9 @@ class MateBrain {
     this._touch();
     if (c === 'sit' && (this.state === 'stand' || this.state === 'walk') && this.surf) this._sit(60 + this.random() * 60);
     else if (c === 'stand' && this.state === 'sit') { if (this.canStand()) this._standUp(); else this._leaveSeat(); }
-    else if (c === 'lie' && ['stand', 'walk', 'sit'].includes(this.state) && this.surf) { this.pos.y = this.surf.y; this._lieDown(60 + this.random() * 60, false); }
-    else if (c === 'sleep' && ['stand', 'walk', 'sit', 'lie'].includes(this.state) && this.surf) { this.pos.y = this.surf.y; this._lieDown(240, true); }
+    // (anche durante un gesto o un ballo: il comando dell'utente ha la precedenza)
+    else if (c === 'lie' && ['stand', 'walk', 'sit', 'perform'].includes(this.state) && this.surf) { this.perf = null; this.pos.y = this.surf.y; this._lieDown(60 + this.random() * 60, false); }
+    else if (c === 'sleep' && ['stand', 'walk', 'sit', 'lie', 'perform'].includes(this.state) && this.surf) { this.perf = null; this.pos.y = this.surf.y; this._lieDown(240, true); }
     else if (c === 'wake' && (this.state === 'sleep' || this.state === 'lie')) this._wake('tap');
     else if (c === 'tuck') this._wantTuck = true;
     else if (c === 'untuck' && this.state === 'peek') this._unpeek();
